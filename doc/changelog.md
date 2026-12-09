@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.0.10
+released **2026-12-09**, including:
+ - login custom seite
+
+
 ## v 1.0.9
 released **2026-12-09**, including:
  - digistore-dankeseite

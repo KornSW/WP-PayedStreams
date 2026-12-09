@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.0.9",
+  "currentVersionWithSuffix": "1.0.10",
   "releaseType": "",
-  "currentVersion": "1.0.9",
+  "currentVersion": "1.0.10",
   "currentMajor": 1,
   "currentMinor": 0,
-  "currentFix": 9,
-  "previousVersion": "1.0.8",
+  "currentFix": 10,
+  "previousVersion": "1.0.9",
   "changeGrade": "fix",
-  "versionTimeInfo": "20:06:05",
+  "versionTimeInfo": "20:36:50",
   "versionDateInfo": "2026-12-09",
-  "versionNotes": "- digistore-dankeseite\n"
+  "versionNotes": "- login custom seite\n"
 }
