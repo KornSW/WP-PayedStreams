@@ -1,0 +1,95 @@
+# Epic: Dankeseite mit Kaufzuordnung (Shortcode `[kornsw_payedstreams_order]`)
+
+Status: **umgesetzt, Live-Test ausstehend** (Wartungsphase – additiv, keine Breaking Changes)
+
+## Entscheidungen (2026-12-09)
+
+- Zuordnung per Digistore-API `getPurchase` (live), nicht über lokal gespeicherte Daten.
+- Kein Link zum Kontaktformular – nur der Hinweistext (Benutzer finden das Formular selbst).
+- Hinweis „gleiche E-Mail-Adresse“ vor dem Kauf wird ergänzt (ohne Vorbefüllung im Bestellformular).
+- Sonderfälle mit neutralen Meldungen (siehe unten).
+
+## Ausgangslage
+
+- Digistore24 leitet Käufer nach dem Kauf auf eine reguläre WordPress-Seite („Dankeseite“) zurück, mit dem Query-Parameter `?digistoreorder=<Bestell-ID>`.
+- Die Dankeseite kann auch Tage später aus der Digistore-Bestätigungsmail heraus aufgerufen werden – dann ist ggf. niemand (oder ein anderer Benutzer) eingeloggt.
+- Die Zuordnung Kauf → WordPress-Benutzer erfolgt heute über die **E-Mail-Adresse** (IPN `buyer_email` bzw. `listPurchasesOfEmail(user_email)`), siehe `KornSW_PayedStreams_Plugin::HandleDigistoreIpn()` und `KornSW_PayedStreams_Digistore_Client::SyncUserPurchases()`.
+- Der vorhandene Rücksprung `?kornsw_ps_return=1` (Redirect in die Mediathek) bleibt unverändert bestehen.
+
+## Ziel
+
+Ein neuer Shortcode, der auf einer beliebigen Seite eingebettet wird, den Parameter `digistoreorder` ausliest und dem Käufer den passenden nächsten Schritt anbietet.
+
+## Szenarien
+
+| # | Situation | Anzeige | Aktion |
+| --- | --- | --- | --- |
+| 0 | Kein `digistoreorder`-Parameter | nichts (Shortcode rendert leer) | – |
+| 1 | Kein Benutzer eingeloggt | Hinweis: zum Ansehen bitte erneut anmelden | Link **„Jetzt einloggen“** (Rücksprung auf die aktuelle Dankeseite inkl. Parameter) |
+| 2A | Eingeloggt, Kauf gehört zum Benutzer, Kauf enthält **genau ein** Video | Thumbnail + Titel | Link **„Jetzt in Mediathek abspielen“** → Mediathek `?video=<id>&autoplay=1` |
+| 2B | Eingeloggt, Kauf gehört zum Benutzer, Kauf enthält **mehrere** Videos | „Stapel“-Optik, oben das Thumbnail des ersten Videos | Link **„Enthaltene Videos anzeigen“** → Mediathek mit vorgewähltem dynamischem Filtereintrag **„Kauf &lt;Bestell-ID&gt;“** (nur die enthaltenen Videos) |
+| 3 | Eingeloggt, Kauf kann dem Benutzer **nicht** zugeordnet werden | Hinweis: Kauf konnte nicht zugeordnet werden – bitte prüfen, ob mit derselben E-Mail-Adresse gekauft wurde; sonst/bei Fragen über das Kontaktformular schreiben (ohne Link) | Link **„Jetzt als anderer Benutzer einloggen“** (Logout → Login → Rücksprung auf die Dankeseite) |
+| 2-pending | Zugeordnet, aber noch keine Freischaltung | „Ihr Kauf wird noch verarbeitet – bitte in einigen Minuten neu laden“ | Link „Seite neu laden“ |
+| 2-empty | Zugeordnet, Produkt ohne zugeordnete Videos | „Ihr Kauf ist freigeschaltet.“ | Link „Zur Mediathek“ |
+| API | Digistore-API nicht erreichbar | „Ihr Kauf kann gerade nicht geprüft werden …“ | „Seite neu laden“, „Zur Mediathek“ |
+
+## Technisches Konzept (Vorschlag)
+
+### Bestellung auflösen (neu, additiv)
+
+1. Neue Methode `KornSW_PayedStreams_Digistore_Client::GetPurchase($OrderId)` → Digistore-API `getPurchase` (`purchase_id`).
+   Liefert normalisiert: Käufer-E-Mail, Käufer-ID, enthaltene Produkt-IDs (Hauptprodukt + Positionen/Order-Bumps).
+2. **Zuordnung** gilt als erfolgreich, wenn
+   die Käufer-E-Mail (case-insensitive) der E-Mail des eingeloggten Benutzers entspricht – dieselbe Regel wie bei IPN und Kauf-Sync.
+   (Eine Zuordnung über `kornsw_ps_buyer_links` wurde verworfen: abweichende E-Mails würden zwar zugeordnet, aber nie freigeschaltet.)
+3. Bei Erfolg und noch fehlender Freischaltung: Käufe des Benutzers sofort synchronisieren (`SyncUserPurchases`), gedrosselt auf 1×/Minute.
+   API-Fehler „Bestellung unbekannt“ (`result=error`) wird als eigene Exception-Unterklasse `KornSW_PayedStreams_Digistore_Api_Error` von Verbindungsfehlern unterschieden.
+4. Ergebnis wird pro Benutzer + Bestellung per Transient gecacht (positiv lange, negativ kurz), damit Neuladen / Mediathek keine wiederholten API-Aufrufe auslösen.
+5. **Datenschutz:** Ohne erfolgreiche Zuordnung werden keinerlei Bestelldetails (Produkte, E-Mail) angezeigt. Bestell-IDs sind ratebar, daher gilt die Zuordnungsprüfung auch für den Mediathek-Filter.
+
+### Inhalte eines Kaufs
+
+- Videos = Vereinigung aller Inhalte, die per Mapping (`grant_type='product'`) einem Produkt der Bestellung zugeordnet sind.
+- Reihenfolge wie in der Mediathek (neueste zuerst); das „oberste“ Thumbnail ist das erste Video.
+
+### Mediathek-Erweiterung (additiv)
+
+- Neuer optionaler Query-Parameter für die Mediathek-Seite (`kornsw_ps_order=<Bestell-ID>`; bewusst präfixiert, da `order` eine reservierte WordPress-Query-Variable ist).
+- Ist der Parameter gesetzt **und** der Kauf dem Benutzer zugeordnet, erscheint im Filter ein zusätzlicher, vorausgewählter Eintrag „Kauf &lt;Bestell-ID&gt;“. Ohne Parameter ändert sich nichts.
+
+### Hinweis „gleiche E-Mail-Adresse“ vor dem Kauf
+
+Ist-Zustand (geprüft): **Es gibt aktuell keinen solchen Hinweis** – weder im Kauf-Dialog der Mediathek (`frontend.js`, `buy()`) noch auf produktgeschützten Seiten (`Content_Access::FilterProtectedContent()`).
+Ergänzung: In beiden Kauf-Ansichten wird oberhalb der Angebote ein Hinweis eingeblendet (eingeloggt: inkl. der E-Mail-Adresse des Kontos).
+
+### Asset-Versionierung
+
+`KORNSW_PAYEDSTREAMS_VERSION` steht fest auf `1.0.6`; CSS/JS werden daher zusätzlich mit dem Datei-Änderungszeitpunkt versioniert, damit Browser die geänderten Dateien laden.
+
+### Caching
+
+Bei gesetztem `digistoreorder`-Parameter sendet die Seite `nocache`-Header / `DONOTCACHEPAGE`, damit Page-Caches keine benutzerspezifische Ausgabe ausliefern.
+
+## Nicht-Ziele
+
+- Keine Änderung an IPN-Verarbeitung, Zuordnungslogik per E-Mail, Datenbankschema oder bestehenden Shortcodes/Parametern.
+- Keine automatische Verknüpfung abweichender Käufer-E-Mails mit dem WordPress-Konto (bleibt Support-Fall über das Kontaktformular).
+
+## Akzeptanzkriterien
+
+- [ ] Alle Szenarien 0–3 verhalten sich wie in der Tabelle beschrieben.
+- [ ] Login-Links führen nach dem Login zurück auf die Dankeseite inkl. `digistoreorder`.
+- [ ] Szenario 3 zeigt keine Bestelldetails.
+- [ ] Mediathek ohne neuen Parameter verhält sich exakt wie vorher.
+- [ ] Hinweis „gleiche E-Mail-Adresse“ erscheint vor jedem Kauf-Button.
+- [ ] Fällt die Digistore-API aus, erscheint eine neutrale Meldung statt eines Fehlers.
+
+## Einbindung
+
+Auf der Dankeseite (URL in Digistore24: `…/danke/?digistoreorder=<Bestell-ID>`):
+
+```text
+[kornsw_payedstreams_order]
+```
+
+Voraussetzung: Einstellung „Mediathek-Seiten-URL“ ist gepflegt (Ziel der Links „Jetzt in Mediathek abspielen“ / „Enthaltene Videos anzeigen“).

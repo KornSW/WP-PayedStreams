@@ -3,6 +3,11 @@ if (!defined('ABSPATH')) { exit; }
 
 class KornSW_PayedStreams_Shortcode
 {
+    /** Query parameter of the Digistore24 thank-you page (configured in Digistore24). */
+    const OrderParameter = 'digistoreorder';
+    /** Query parameter of the media library that preselects the "Kauf <id>" filter (prefixed: 'order' is a WordPress query var). */
+    const LibraryOrderParameter = 'kornsw_ps_order';
+
     private $Repository;
     private $Access;
 
@@ -17,14 +22,54 @@ class KornSW_PayedStreams_Shortcode
         add_shortcode('kornsw_payedstreams', array($this, 'Render'));
         add_shortcode('payedstreams', array($this, 'Render'));
         add_shortcode('mystreampurchases', array($this, 'RenderPurchases'));
+        add_shortcode('kornsw_payedstreams_order', array($this, 'RenderOrder'));
         add_action('wp_enqueue_scripts', array($this, 'RegisterAssets'));
+        add_action('template_redirect', array($this, 'PreventCachingOfOrderPages'));
     }
 
     public function RegisterAssets()
     {
-        wp_register_style('kornsw-payedstreams', KORNSW_PAYEDSTREAMS_URL . 'assets/css/frontend.css', array(), KORNSW_PAYEDSTREAMS_VERSION);
+        wp_register_style('kornsw-payedstreams', KORNSW_PAYEDSTREAMS_URL . 'assets/css/frontend.css', array(), $this->GetAssetVersion('assets/css/frontend.css'));
         wp_register_script('kornsw-playerjs', 'https://playerjs.io/js/player.js', array(), null, true);
-        wp_register_script('kornsw-payedstreams', KORNSW_PAYEDSTREAMS_URL . 'assets/js/frontend.js', array('kornsw-playerjs'), KORNSW_PAYEDSTREAMS_VERSION, true);
+        wp_register_script('kornsw-payedstreams', KORNSW_PAYEDSTREAMS_URL . 'assets/js/frontend.js', array('kornsw-playerjs'), $this->GetAssetVersion('assets/js/frontend.js'), true);
+    }
+
+    /**
+     * Cache-busting version of a frontend asset. KORNSW_PAYEDSTREAMS_VERSION is not raised on
+     * every release, so the file modification time is appended to make browsers load changed files.
+     */
+    private function GetAssetVersion($RelativePath)
+    {
+        $FileName = KORNSW_PAYEDSTREAMS_PATH . $RelativePath;
+        if (!file_exists($FileName)) { return KORNSW_PAYEDSTREAMS_VERSION; }
+        return KORNSW_PAYEDSTREAMS_VERSION . '.' . filemtime($FileName);
+    }
+
+    /**
+     * The thank-you page and the media library with a purchase filter render personalized
+     * output, so page caches must not store them.
+     */
+    public function PreventCachingOfOrderPages()
+    {
+        if (!isset($_GET[self::OrderParameter]) && !isset($_GET[self::LibraryOrderParameter])) { return; }
+        if (!defined('DONOTCACHEPAGE')) { define('DONOTCACHEPAGE', true); }
+        nocache_headers();
+    }
+
+    /**
+     * Hint shown before every purchase button: the purchase is assigned to the WordPress
+     * account via the email address, so the buyer must use the same one at Digistore24.
+     */
+    public static function GetSameEmailHintMarkup()
+    {
+        $Html = '<p class="kornsw-ps-email-hint"><strong>Wichtig:</strong> ';
+        if (is_user_logged_in()) {
+            $Html .= 'Bitte verwenden Sie beim Kauf dieselbe E-Mail-Adresse wie für Ihr Konto hier (<strong>' . esc_html(wp_get_current_user()->user_email) . '</strong>).';
+        } else {
+            $Html .= 'Bitte melden Sie sich vor dem Kauf hier an bzw. registrieren Sie sich und verwenden Sie beim Kauf dieselbe E-Mail-Adresse wie für Ihr Konto.';
+        }
+        $Html .= ' Nur so kann Ihr Kauf automatisch freigeschaltet werden.</p>';
+        return $Html;
     }
 
     private function EnsureFrontendAssets()
@@ -40,6 +85,8 @@ class KornSW_PayedStreams_Shortcode
             'messages' => array(
                 'unavailable' => 'Video vorübergehend nicht verfügbar.',
                 'notAllowed' => 'Für diesen Inhalt besteht aktuell keine Freischaltung.',
+                // Nested on purpose: wp_localize_script() decodes HTML entities only of top-level values.
+                'emailHint' => self::GetSameEmailHintMarkup(),
             ),
         ));
     }
@@ -161,6 +208,17 @@ class KornSW_PayedStreams_Shortcode
             }
         }
 
+        // Optional purchase filter (link from the thank-you page). Only shown if the order
+        // really belongs to the current user; without the parameter nothing changes.
+        $OrderFilter = null;
+        $LibraryOrderId = $UserId ? KornSW_PayedStreams_Order_Resolver::GetOrderIdFromRequest(self::LibraryOrderParameter) : '';
+        if ($LibraryOrderId !== '') {
+            $Resolution = (new KornSW_PayedStreams_Order_Resolver($this->Repository))->Resolve($LibraryOrderId, $UserId);
+            if ($Resolution['state'] === KornSW_PayedStreams_Order_Resolver::StateOwned && !empty($Resolution['product_ids'])) {
+                $OrderFilter = array('id'=>$LibraryOrderId, 'product_ids'=>$Resolution['product_ids']);
+            }
+        }
+
         wp_localize_script('kornsw-payedstreams', 'KornSWPayedStreamsPage', array(
             'deepVideo'=>$DeepVideo,
             'defaultVideo'=>$SelectedVideo,
@@ -174,6 +232,9 @@ class KornSW_PayedStreams_Shortcode
         echo '<div class="kornsw-ps-media-column">';
         echo '<div class="kornsw-ps-toolbar"><label>Ansicht <select class="kornsw-ps-filter">';
         echo '<option value="all">Alle Inhalte</option>';
+        if ($OrderFilter !== null) {
+            echo '<option value="order:' . esc_attr($OrderFilter['id']) . '" data-products="' . esc_attr(implode(',', $OrderFilter['product_ids'])) . '" selected>' . esc_html('Kauf ' . $OrderFilter['id']) . '</option>';
+        }
         echo '<option value="mine">Meine Inhalte</option>';
         echo '<option value="purchased">Gekaufte Inhalte</option>';
         echo '<option value="free">Kostenlose Inhalte</option>';
@@ -215,6 +276,114 @@ class KornSW_PayedStreams_Shortcode
         $UserId = get_current_user_id();
         $this->MaybeRefreshPurchases($UserId);
         return $this->GetPurchasesMarkup($UserId, false);
+    }
+
+    /**
+     * [kornsw_payedstreams_order] - for the Digistore24 thank-you page (?digistoreorder=<order id>).
+     * Renders nothing without the parameter, so the page can also be opened without it.
+     */
+    public function RenderOrder($Attributes)
+    {
+        $OrderId = KornSW_PayedStreams_Order_Resolver::GetOrderIdFromRequest(self::OrderParameter);
+        if ($OrderId === '') { return ''; }
+        wp_enqueue_style('kornsw-payedstreams');
+
+        $PageUrl = get_permalink();
+        if (!$PageUrl) { $PageUrl = home_url('/'); }
+        $ReturnUrl = add_query_arg(self::OrderParameter, $OrderId, $PageUrl);
+
+        // Scenario 1: nobody logged in (e.g. opened days later from the Digistore24 confirmation mail).
+        if (!is_user_logged_in()) {
+            return '<div class="kornsw-ps-order is-login">'
+                . '<p>Um Ihren Kauf ansehen zu können, melden Sie sich bitte hier auf der Seite erneut an.</p>'
+                . '<p><a class="button button-primary" href="' . esc_url(wp_login_url($ReturnUrl)) . '">Jetzt einloggen</a></p>'
+                . '</div>';
+        }
+
+        $UserId = get_current_user_id();
+        $User = wp_get_current_user();
+        $Resolver = new KornSW_PayedStreams_Order_Resolver($this->Repository);
+        $Resolution = $Resolver->Resolve($OrderId, $UserId);
+
+        if ($Resolution['state'] === KornSW_PayedStreams_Order_Resolver::StateUnavailable) {
+            return '<div class="kornsw-ps-order is-unavailable">'
+                . '<p>Ihr Kauf kann gerade nicht geprüft werden. Bitte laden Sie die Seite in einigen Minuten neu.</p>'
+                . '<p><a class="button" href="' . esc_url($ReturnUrl) . '">Seite neu laden</a> <a class="button" href="' . esc_url($this->GetMediathekUrl()) . '">Zur Mediathek</a></p>'
+                . '</div>';
+        }
+
+        // Scenario 3: logged in, but the order does not belong to this account. No order details are shown.
+        if ($Resolution['state'] !== KornSW_PayedStreams_Order_Resolver::StateOwned) {
+            return '<div class="kornsw-ps-order is-foreign">'
+                . '<p><strong>Das gekaufte Video konnte Ihrem Benutzerkonto leider nicht zugeordnet werden</strong> (Bestellung ' . esc_html($OrderId) . ').</p>'
+                . '<p>Bitte prüfen Sie, ob Sie beim Kauf dieselbe E-Mail-Adresse verwendet haben, mit der Sie hier angemeldet sind (<strong>' . esc_html($User->user_email) . '</strong>). '
+                . 'Falls nicht – oder wenn Sie Fragen haben – schreiben Sie uns einfach über das Kontaktformular. Wir kümmern uns umgehend darum.</p>'
+                . '<p><a class="button" href="' . esc_url(wp_logout_url(wp_login_url($ReturnUrl))) . '">Jetzt als anderer Benutzer einloggen</a></p>'
+                . '</div>';
+        }
+
+        // Scenario 2: the order belongs to the user.
+        $Resolver->EnsureEntitlements($UserId, (string)$User->user_email, $Resolution['product_ids']);
+        $Items = $this->Repository->GetVideosForProducts($Resolution['product_ids']);
+        if (empty($Items)) {
+            return '<div class="kornsw-ps-order is-owned">'
+                . '<p>Ihr Kauf ist freigeschaltet.</p>'
+                . '<p><a class="button button-primary" href="' . esc_url($this->GetMediathekUrl()) . '">Zur Mediathek</a></p>'
+                . '</div>';
+        }
+
+        $AllowedItems = array();
+        foreach ($Items as $Item) {
+            $Decision = $this->Access->CanView($Item['external_id'], $UserId);
+            if ($Decision['allowed']) { $AllowedItems[] = $Item; }
+        }
+        if (empty($AllowedItems)) {
+            return '<div class="kornsw-ps-order is-pending">'
+                . '<p>Ihr Kauf wird noch verarbeitet. Bitte laden Sie die Seite in einigen Minuten neu.</p>'
+                . '<p><a class="button" href="' . esc_url($ReturnUrl) . '">Seite neu laden</a></p>'
+                . '</div>';
+        }
+
+        $First = $AllowedItems[0];
+        $Title = $this->StripMediaExtension($First['title']);
+        ob_start();
+        if (count($AllowedItems) === 1) {
+            // Variant A: exactly one content - play it directly in the media library.
+            if ($First['source_type'] === 'post') {
+                $Target = (string)$First['post_url'];
+                $Label = 'Jetzt ansehen';
+            } else {
+                $Target = add_query_arg(array('video'=>$First['external_id'], 'autoplay'=>'1'), $this->GetMediathekUrl());
+                $Label = 'Jetzt in Mediathek abspielen';
+            }
+            echo '<div class="kornsw-ps-order is-owned is-single">';
+            echo '<a class="kornsw-ps-order-thumb" href="' . esc_url($Target) . '">' . $this->GetOrderThumbMarkup($First) . '</a>';
+            echo '<p class="kornsw-ps-order-title"><strong>' . esc_html($Title) . '</strong></p>';
+            echo '<p><a class="button button-primary" href="' . esc_url($Target) . '">' . esc_html($Label) . '</a></p>';
+            echo '</div>';
+        } else {
+            // Variant B: several contents - show a stack and open the media library filtered to this purchase.
+            $Target = add_query_arg(self::LibraryOrderParameter, $OrderId, $this->GetMediathekUrl());
+            echo '<div class="kornsw-ps-order is-owned is-multiple">';
+            echo '<div class="kornsw-ps-order-stack"><a class="kornsw-ps-order-thumb" href="' . esc_url($Target) . '">' . $this->GetOrderThumbMarkup($First) . '<span class="kornsw-ps-order-count">' . esc_html(count($AllowedItems) . ' Videos') . '</span></a></div>';
+            echo '<p class="kornsw-ps-order-title"><strong>' . esc_html($Title) . '</strong><span>' . esc_html('und ' . (count($AllowedItems) - 1) . ' weitere') . '</span></p>';
+            echo '<p><a class="button button-primary" href="' . esc_url($Target) . '">Enthaltene Videos anzeigen</a></p>';
+            echo '</div>';
+        }
+        return ob_get_clean();
+    }
+
+    private function GetOrderThumbMarkup($Video)
+    {
+        if (!empty($Video['thumbnail_url'])) { return '<img loading="lazy" src="' . esc_url($Video['thumbnail_url']) . '" alt="">'; }
+        return '<span class="kornsw-ps-thumb-fallback">' . ($Video['source_type'] === 'post' ? '↗' : '▶') . '</span>';
+    }
+
+    private function GetMediathekUrl()
+    {
+        $Url = trim((string)get_option('kornsw_ps_mediathek_url', ''));
+        if ($Url === '') { return home_url('/'); }
+        return $Url;
     }
 
     private function GetPurchasesMarkup($UserId, $Compact)

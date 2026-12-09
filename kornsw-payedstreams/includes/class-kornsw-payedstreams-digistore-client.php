@@ -1,6 +1,15 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 
+/**
+ * Thrown when Digistore24 answered properly but reported an error (result=error),
+ * e.g. an unknown or foreign order id. Transport/HTTP problems stay plain Exceptions.
+ * Derives from Exception, so all existing catch (Exception ...) blocks behave as before.
+ */
+class KornSW_PayedStreams_Digistore_Api_Error extends Exception
+{
+}
+
 class KornSW_PayedStreams_Digistore_Client
 {
     private $ApiKey;
@@ -24,7 +33,7 @@ class KornSW_PayedStreams_Digistore_Client
         $Data = json_decode($Body, true);
         if ($Code < 200 || $Code >= 300) { throw new Exception('Digistore24 HTTP ' . $Code . ': ' . substr($Body,0,500)); }
         if (!is_array($Data)) { throw new Exception('Digistore24 lieferte kein gültiges JSON.'); }
-        if (isset($Data['result']) && $Data['result'] === 'error') { throw new Exception(isset($Data['message']) ? $Data['message'] : 'Digistore24 API-Fehler.'); }
+        if (isset($Data['result']) && $Data['result'] === 'error') { throw new KornSW_PayedStreams_Digistore_Api_Error(isset($Data['message']) ? $Data['message'] : 'Digistore24 API-Fehler.'); }
         return isset($Data['data']) ? $Data['data'] : $Data;
     }
 
@@ -134,6 +143,64 @@ class KornSW_PayedStreams_Digistore_Client
     {
         $Data = $this->Call('listPurchasesOfEmail', array('email'=>$Email,'limit'=>100));
         return $this->ExtractList($Data, array('purchases','items','orders','purchase_list'));
+    }
+
+    /**
+     * Loads a single order via getPurchase and normalizes it to
+     * array('order_id'=>..., 'buyer_email'=>..., 'product_ids'=>array(...)).
+     * Returns null if the response contains no usable order.
+     * Throws KornSW_PayedStreams_Digistore_Api_Error if Digistore24 rejects the order id
+     * (unknown / not our product) and Exception on transport or HTTP problems.
+     */
+    public function GetPurchase($OrderId)
+    {
+        $Data = $this->Call('getPurchase', array('purchase_id'=>(string)$OrderId));
+        if (!is_array($Data)) { return null; }
+
+        $Row = $Data;
+        if (isset($Data['purchase']) && is_array($Data['purchase'])) {
+            $Row = $Data['purchase'];
+        } elseif (isset($Data['purchases']) && is_array($Data['purchases'])) {
+            $Row = null;
+            foreach ($Data['purchases'] as $Key => $Candidate) {
+                if (!is_array($Candidate)) { continue; }
+                $CandidateId = $this->First($Candidate, array('id','purchase_id','order_id'));
+                if ($Row === null || (string)$Key === (string)$OrderId || (string)$CandidateId === (string)$OrderId) { $Row = $Candidate; }
+            }
+            if ($Row === null) { return null; }
+        }
+
+        // The buyer email is read only from buyer-specific fields (never recursively),
+        // because the response may also contain vendor or affiliate email addresses.
+        $BuyerEmail = '';
+        if (isset($Row['buyer']) && is_array($Row['buyer'])) { $BuyerEmail = (string)($this->First($Row['buyer'], array('email','buyer_email')) ?: ''); }
+        if ($BuyerEmail === '') { $BuyerEmail = (string)($this->First($Row, array('buyer_email','email')) ?: ''); }
+
+        $ProductIds = array();
+        foreach (array('main_product_id','product_id') as $Key) {
+            if (isset($Row[$Key]) && is_scalar($Row[$Key]) && trim((string)$Row[$Key]) !== '') { $ProductIds[trim((string)$Row[$Key])] = true; }
+        }
+        foreach (array('items','products','order_items') as $ListKey) {
+            if (!isset($Row[$ListKey]) || !is_array($Row[$ListKey])) { continue; }
+            foreach ($Row[$ListKey] as $Item) {
+                if (!is_array($Item)) { continue; }
+                $ProductId = $this->First($Item, array('product_id','productId'));
+                if ($ProductId === null && isset($Item['product']) && is_array($Item['product'])) { $ProductId = $this->First($Item['product'], array('id','product_id')); }
+                if (is_scalar($ProductId) && trim((string)$ProductId) !== '') { $ProductIds[trim((string)$ProductId)] = true; }
+            }
+        }
+
+        if ($BuyerEmail === '' || empty($ProductIds)) {
+            // Diagnostics without personal data: only the structure of the response is logged.
+            KornSW_PayedStreams_Logger::Log('WARNING', 'Digistore24', 'getPurchase lieferte keine verwertbare Käufer-E-Mail oder Produkt-ID.', array('keys'=>array_keys($Row),'has_email'=>$BuyerEmail !== '','product_count'=>count($ProductIds)));
+        }
+
+        return array(
+            'order_id'=>(string)$OrderId,
+            'buyer_email'=>sanitize_email($BuyerEmail),
+            // Numeric array keys become integers in PHP, product ids are always handled as strings.
+            'product_ids'=>array_map('strval', array_keys($ProductIds)),
+        );
     }
 
     public function SyncUserPurchases($UserId, $Email, $Repository)

@@ -116,6 +116,7 @@ class KornSW_PayedStreams_Content_Access
         if (empty($Products)) {
             echo '<p>Für diesen Inhalt ist derzeit kein kaufbares Angebot hinterlegt.</p>';
         } else {
+            echo KornSW_PayedStreams_Shortcode::GetSameEmailHintMarkup();
             foreach ($Products as $Product) {
                 $Description = trim((string)$Product['description_override']) !== '' ? $Product['description_override'] : $Product['description'];
                 $Checkout = (new KornSW_PayedStreams_Digistore_Client())->NormalizeCheckoutUrl($Product['checkout_url'], $Product['external_id']);

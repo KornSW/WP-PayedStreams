@@ -74,6 +74,26 @@ class KornSW_PayedStreams_Repository
         );
     }
 
+    /**
+     * All contents mapped to at least one of the given products, in the order of the
+     * media library (newest content first).
+     */
+    public function GetVideosForProducts($ProductIds)
+    {
+        global $wpdb;
+        $ProductIds = array_values(array_unique(array_filter(array_map('strval', (array)$ProductIds), 'strlen')));
+        if (empty($ProductIds)) { return array(); }
+        $Placeholders = implode(',', array_fill(0, count($ProductIds), '%s'));
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT DISTINCT v.*, COALESCE(v.published_at, v.first_seen_at, v.synced_at) AS content_date
+             FROM {$this->Table('videos')} v
+             INNER JOIN {$this->Table('mappings')} m ON m.video_external_id=v.external_id
+             WHERE m.grant_type='product' AND m.grant_key IN ({$Placeholders})
+             ORDER BY content_date DESC, v.title ASC",
+            $ProductIds
+        ), ARRAY_A);
+    }
+
     public function GetVideo($ExternalId)
     {
         global $wpdb;
