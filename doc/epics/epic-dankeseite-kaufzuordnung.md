@@ -92,4 +92,33 @@ Auf der Dankeseite (URL in Digistore24: `…/danke/?digistoreorder=<Bestell-ID>`
 [kornsw_payedstreams_order]
 ```
 
+**Wichtig:** Der Platzhalter in der Digistore-Dankeseiten-URL muss die **Bestellnummer** liefern (alphanumerisch, z. B. `KX7P2M9Q`), nicht die Produkt-ID (rein numerisch, z. B. `728542`). Bei falschem Platzhalter meldet die Seite dauerhaft „Ihr Kauf kann gerade nicht geprüft werden“; im Diagnose-Log steht dann `getPurchase() - falscher Paramtertyp … erwarteter Typ: purchase_id_list`.
+
 Voraussetzung: Einstellung „Mediathek-Seiten-URL“ ist gepflegt (Ziel der Links „Jetzt in Mediathek abspielen“ / „Enthaltene Videos anzeigen“).
+
+---
+
+## Erweiterung 1: Login über das KornSW-Membersystem (Status: umgesetzt, Live-Test ausstehend)
+
+Entscheidungen (2026-12-09): neue Admin-Einstellung „Login-Seite“ (`kornsw_ps_login_target`: `auto` = Membersystem falls aktiv, sonst WordPress / `wordpress` = immer wp-login); gilt für **alle** sichtbaren Login-Links von PayedStreams (Dankeseite, „Schon gekauft? Einloggen“ auf geschützten Seiten, `[mystreampurchases]`, „hier anmelden“ in der Mediathek, sofern keine eigene Anmelde-/Registrierungs-URL gepflegt und die WordPress-Registrierung aus ist). Zentrale Funktion: `KornSW_PayedStreams_Shortcode::GetLoginUrl($ReturnUrl)`.
+
+### Problem
+
+Alle Login-Links des Shortcodes („Jetzt einloggen“, „Jetzt als anderer Benutzer einloggen“) führen auf `wp-login.php`. Ist das Plugin **KornSW MemberSystem** (`kmembers`) installiert, gibt es eine eigene Anmeldeseite (Standard `/member-login/`, Pfad dort konfigurierbar), die auch die passwortlose Anmeldung per E-Mail-Link anbietet.
+
+### Lösung (Vorschlag)
+
+- Login-URL über die öffentliche Funktion des Membersystems erzeugen: `kmembers()->auth->login_url($ReturnUrl, '', '', true)`.
+  Das liefert den im Membersystem konfigurierten Login-Pfad mit `return_to=<Dankeseite inkl. digistoreorder>` und `defer_onboarding=1` (Onboarding überspringen).
+- Ohne Membersystem (oder bei Auswahl „WordPress“) bleibt es bei `wp_login_url()`. Standardverhalten ohne Membersystem ändert sich nicht.
+
+### Verworfen: automatische Anmeldung über die Digistore-Signatur (`sha_sign`)
+
+Die signierte Dankeseiten-URL beweist nur, dass Digistore die URL erzeugt hat – nicht, wer sie gerade aufruft. Als Login-Schlüssel wäre sie ein dauerhaft gültiger Generalschlüssel zum Konto:
+
+- kein Ablauf: wer den Link hat (weitergeleitete Bestätigungsmail, Browserverlauf am geteilten PC, Screenshot, Support-Anfrage), ist als Käufer angemeldet;
+- die URL kann über den Referer an eingebundene Drittanbieter (z. B. Player-Skripte) abfließen;
+- gehört die Käufer-E-Mail zu einem Admin-/Redakteurskonto, öffnet der Link den Admin-Bereich;
+- direktes Setzen der Anmelde-Cookies umgeht 2FA-/Lockout-Plugins (widerspricht der Plugin-Richtlinie, Abschnitt 8).
+
+Der sichere Weg mit fast gleichem Komfort ist die passwortlose Anmeldung per E-Mail-Link, die das Membersystem bereits anbietet.

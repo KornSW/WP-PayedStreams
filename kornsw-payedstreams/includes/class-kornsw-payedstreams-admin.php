@@ -31,6 +31,7 @@ class KornSW_PayedStreams_Admin
         register_setting('kornsw_ps_settings','kornsw_ps_bunny_cdn_hostname',array('sanitize_callback'=>'sanitize_text_field'));
         register_setting('kornsw_ps_settings','kornsw_ps_mediathek_url',array('sanitize_callback'=>'esc_url_raw'));
         register_setting('kornsw_ps_settings','kornsw_ps_member_registration_url',array('sanitize_callback'=>'esc_url_raw'));
+        register_setting('kornsw_ps_settings','kornsw_ps_login_target',array('sanitize_callback'=>array($this,'SanitizeLoginTarget')));
         register_setting('kornsw_ps_settings','kornsw_ps_bunny_token_key',array('sanitize_callback'=>'sanitize_text_field'));
         register_setting('kornsw_ps_settings','kornsw_ps_ipn_secret',array('sanitize_callback'=>'sanitize_text_field'));
         register_setting('kornsw_ps_settings','kornsw_ps_player_token_ttl',array('sanitize_callback'=>'absint'));
@@ -41,6 +42,7 @@ class KornSW_PayedStreams_Admin
     }
 
     public function Bool($Value) { return $Value === '1' ? '1' : '0'; }
+    public function SanitizeLoginTarget($Value) { return $Value === 'wordpress' ? 'wordpress' : 'auto'; }
     public function SanitizeFolder($Value) { return trim(str_replace('\\','/',sanitize_text_field($Value)),'/'); }
     public function Assets($Hook) { if ($Hook === 'media_page_kornsw-payedstreams') { wp_enqueue_style('kornsw-ps-admin', KORNSW_PAYEDSTREAMS_URL . 'assets/css/admin.css', array(), KORNSW_PAYEDSTREAMS_VERSION); } }
 
@@ -77,6 +79,11 @@ class KornSW_PayedStreams_Admin
         $this->Field('Bunny CDN Hostname','kornsw_ps_bunny_cdn_hostname',false,'Pull-Zone-Hostname, z. B. vz-xxx.b-cdn.net.');
         $this->Field('Mediathek-Seiten-URL','kornsw_ps_mediathek_url',false,'URL der WordPress-Seite mit [kornsw_payedstreams]. Keine Bunny-URL.');
         $this->Field('Anmelde-/Registrierungs-URL für Mitglieder','kornsw_ps_member_registration_url',false,'Ziel für den Link „hier anmelden“ bei nicht eingeloggten Besuchern und rollenbasierten Mitglieder-Inhalten. Beispiel: Ihre Community-Login-/Registrierungsseite.');
+        $LoginTarget = get_option('kornsw_ps_login_target', 'auto');
+        echo '<tr><th><label for="kornsw_ps_login_target">Login-Seite</label></th><td><select name="kornsw_ps_login_target" id="kornsw_ps_login_target">';
+        echo '<option value="auto" ' . selected($LoginTarget !== 'wordpress', true, false) . '>Automatisch: KornSW-Membersystem, falls aktiv – sonst WordPress-Login</option>';
+        echo '<option value="wordpress" ' . selected($LoginTarget, 'wordpress', false) . '>Immer WordPress-Login (wp-login.php)</option>';
+        echo '</select><p class="description">Ziel aller „Einloggen“-Links von PayedStreams (mit Rücksprung auf die aktuelle Seite). Beim Membersystem wird das Onboarding übersprungen. Aktuell: ' . (function_exists('kmembers') ? 'Membersystem ist aktiv.' : 'Membersystem ist nicht aktiv.') . '</p></td></tr>';
         $this->Field('Bunny Wiedergabe-Token-Key','kornsw_ps_bunny_token_key',true,'Token Authentication Key für geschützte Wiedergabe.');
         $this->Field('Digistore24 IPN Passwort','kornsw_ps_ipn_secret',true,'Gemeinsames Secret der generischen Digistore24-IPN-Verbindung.');
         $this->Field('Player-Token Gültigkeit (Sek.)','kornsw_ps_player_token_ttl',false);

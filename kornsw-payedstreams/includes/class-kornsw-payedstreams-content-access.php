@@ -108,9 +108,9 @@ class KornSW_PayedStreams_Content_Access
         if (!is_user_logged_in()) {
             $ReturnUrl = get_permalink($PostId);
             $MemberUrl = trim((string)get_option('kornsw_ps_member_registration_url', ''));
-            if ($MemberUrl === '') { $MemberUrl = get_option('users_can_register') ? wp_registration_url() : wp_login_url($ReturnUrl); }
+            if ($MemberUrl === '') { $MemberUrl = get_option('users_can_register') ? wp_registration_url() : KornSW_PayedStreams_Shortcode::GetLoginUrl($ReturnUrl); }
             echo '<p class="kornsw-ps-login-warning"><strong>Sie sind nicht eingeloggt und sehen daher keine gekauften Videos – <a href="'.esc_url($MemberUrl).'">hier anmelden</a>!</strong></p>';
-            echo '<p><a class="button" href="'.esc_url(wp_login_url($ReturnUrl)).'">Schon gekauft? Einloggen</a></p>';
+            echo '<p><a class="button" href="'.esc_url(KornSW_PayedStreams_Shortcode::GetLoginUrl($ReturnUrl)).'">Schon gekauft? Einloggen</a></p>';
         }
         echo '<h3>Dieser Inhalt ist über folgende Angebote verfügbar</h3>';
         if (empty($Products)) {

@@ -96,7 +96,28 @@ class KornSW_PayedStreams_Shortcode
         $Url = trim((string)get_option('kornsw_ps_member_registration_url', ''));
         if ($Url !== '') { return $Url; }
         if (get_option('users_can_register')) { return wp_registration_url(); }
-        return wp_login_url();
+        $CurrentUrl = get_permalink();
+        return self::GetLoginUrl($CurrentUrl ? $CurrentUrl : '');
+    }
+
+    /**
+     * Login URL for all "Einloggen" links of PayedStreams, returning to $ReturnUrl afterwards.
+     * Setting kornsw_ps_login_target: 'auto' (default) uses the login page of the KornSW member
+     * system (kmembers) if it is active - with onboarding deferred, because the visitor only wants
+     * to get back to the purchased content - and the WordPress login otherwise; 'wordpress' always
+     * uses wp-login.php.
+     */
+    public static function GetLoginUrl($ReturnUrl = '')
+    {
+        $ReturnUrl = (string)$ReturnUrl;
+        if (get_option('kornsw_ps_login_target', 'auto') !== 'wordpress' && function_exists('kmembers')) {
+            $Members = kmembers();
+            if (is_object($Members) && isset($Members->auth) && is_object($Members->auth) && method_exists($Members->auth, 'login_url')) {
+                $Url = (string)$Members->auth->login_url($ReturnUrl, '', '', true);
+                if ($Url !== '') { return $Url; }
+            }
+        }
+        return wp_login_url($ReturnUrl);
     }
 
     private function MaybeRefreshPurchases($UserId)
@@ -271,7 +292,7 @@ class KornSW_PayedStreams_Shortcode
         $this->EnsureFrontendAssets();
         if (!is_user_logged_in()) {
             $Return = get_permalink();
-            return '<div class="kornsw-ps-purchases"><p>Bitte einloggen, um Ihre gekauften Inhalte anzuzeigen.</p><p><a class="button" href="' . esc_url(wp_login_url($Return)) . '">Einloggen</a></p></div>';
+            return '<div class="kornsw-ps-purchases"><p>Bitte einloggen, um Ihre gekauften Inhalte anzuzeigen.</p><p><a class="button" href="' . esc_url(self::GetLoginUrl($Return)) . '">Einloggen</a></p></div>';
         }
         $UserId = get_current_user_id();
         $this->MaybeRefreshPurchases($UserId);
@@ -296,7 +317,7 @@ class KornSW_PayedStreams_Shortcode
         if (!is_user_logged_in()) {
             return '<div class="kornsw-ps-order is-login">'
                 . '<p>Um Ihren Kauf ansehen zu können, melden Sie sich bitte hier auf der Seite erneut an.</p>'
-                . '<p><a class="button button-primary" href="' . esc_url(wp_login_url($ReturnUrl)) . '">Jetzt einloggen</a></p>'
+                . '<p><a class="button button-primary" href="' . esc_url(self::GetLoginUrl($ReturnUrl)) . '">Jetzt einloggen</a></p>'
                 . '</div>';
         }
 
@@ -318,7 +339,7 @@ class KornSW_PayedStreams_Shortcode
                 . '<p><strong>Das gekaufte Video konnte Ihrem Benutzerkonto leider nicht zugeordnet werden</strong> (Bestellung ' . esc_html($OrderId) . ').</p>'
                 . '<p>Bitte prüfen Sie, ob Sie beim Kauf dieselbe E-Mail-Adresse verwendet haben, mit der Sie hier angemeldet sind (<strong>' . esc_html($User->user_email) . '</strong>). '
                 . 'Falls nicht – oder wenn Sie Fragen haben – schreiben Sie uns einfach über das Kontaktformular. Wir kümmern uns umgehend darum.</p>'
-                . '<p><a class="button" href="' . esc_url(wp_logout_url(wp_login_url($ReturnUrl))) . '">Jetzt als anderer Benutzer einloggen</a></p>'
+                . '<p><a class="button" href="' . esc_url(wp_logout_url(self::GetLoginUrl($ReturnUrl))) . '">Jetzt als anderer Benutzer einloggen</a></p>'
                 . '</div>';
         }
 
