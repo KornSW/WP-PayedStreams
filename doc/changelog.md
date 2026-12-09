@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.0.9
+released **2026-12-09**, including:
+ - digistore-dankeseite
+
+
 ## v 1.0.8
 released **2026-11-10**, including:
  - Zeitsortierung und Suchfunktion
