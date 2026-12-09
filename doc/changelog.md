@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.0.11
+released **2026-12-09**, including:
+ - docs: add epic for authenticated checkout and WordPress user ID matching
+
+
 ## v 1.0.10
 released **2026-12-09**, including:
  - login custom seite
