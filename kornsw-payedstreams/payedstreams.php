@@ -33,6 +33,8 @@ require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-bunn
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-local-content.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-access.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-order-resolver.php';
+require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-customer-identity.php';
+require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-checkout.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-content-access.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-rest.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-admin.php';

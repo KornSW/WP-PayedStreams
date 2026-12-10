@@ -12,6 +12,7 @@ class KornSW_PayedStreams_Plugin
         (new KornSW_PayedStreams_Shortcode($Repository))->Register();
         (new KornSW_PayedStreams_Content_Access($Repository))->Register();
         (new KornSW_PayedStreams_Rest($Repository))->Register();
+        (new KornSW_PayedStreams_Checkout($Repository))->Register();
         add_action('init', array($this, 'HandleDigistoreIpn'), 0);
         add_action('template_redirect', array($this, 'HandlePurchaseReturn'));
     }
@@ -63,14 +64,25 @@ class KornSW_PayedStreams_Plugin
         $Email = isset($Payload['buyer_email']) ? sanitize_email($Payload['buyer_email']) : '';
         $ProductId = isset($Payload['product_id']) ? sanitize_text_field($Payload['product_id']) : '';
         $MatchedUser = false;
+        $Custom = isset($Payload['custom']) && is_string($Payload['custom']) ? $Payload['custom'] : '';
+        $MatchedBy = '';
 
-        if ($Email !== '' && $ProductId !== '') {
-            $User = get_user_by('email', $Email);
+        if ($ProductId !== '') {
+            // Shared rule: wpCustomerIdentity in "custom" first, buyer email otherwise.
+            $MatchedUserId = KornSW_PayedStreams_Customer_Identity::ResolveBuyerUserId($Custom, $Email);
+            $User = $MatchedUserId > 0 ? get_userdata($MatchedUserId) : false;
             if ($User) {
+                $IdentityInCustom = KornSW_PayedStreams_Customer_Identity::ExtractFromCustom($Custom);
+                $MatchedBy = 'email';
+                if ($IdentityInCustom !== '' && KornSW_PayedStreams_Customer_Identity::UserHasIdentity($User->ID, $IdentityInCustom)) { $MatchedBy = 'identity'; }
                 $Validity = $Client->DetermineValidity($Payload);
                 $Repository->UpsertEntitlement($User->ID, $ProductId, $Validity['valid'], $Validity['status'], $Validity['valid_until'], $Payload);
                 if (!empty($Payload['buyer_id'])) { $Repository->LinkBuyer($User->ID, sanitize_text_field($Payload['buyer_id']), $Email); }
-                if ($Validity['valid']) {
+                // Keep a return context stored by the checkout endpoint (the video the user clicked)
+                // instead of replacing it with the first video of the product.
+                $CheckoutPendingAt = intval(get_user_meta($User->ID, 'kornsw_ps_pending_return_at', true));
+                $HasCheckoutContext = $CheckoutPendingAt > 0 && (time() - $CheckoutPendingAt) <= 30 * MINUTE_IN_SECONDS && (string)get_user_meta($User->ID, 'kornsw_ps_pending_return_product', true) === (string)$ProductId;
+                if ($Validity['valid'] && !$HasCheckoutContext) {
                     $ReturnVideoId = $Repository->GetFirstPlayableVideoIdForProduct($ProductId);
                     if ($ReturnVideoId !== '') {
                         update_user_meta($User->ID, 'kornsw_ps_pending_return_video', $ReturnVideoId);
@@ -87,6 +99,7 @@ class KornSW_PayedStreams_Plugin
             'event'=>isset($Payload['event']) ? $Payload['event'] : '',
             'product_id'=>$ProductId,
             'matched_user'=>$MatchedUser,
+            'matched_by'=>$MatchedBy,
             'api_mode'=>isset($Payload['api_mode']) ? $Payload['api_mode'] : ''
         ));
 
@@ -106,6 +119,23 @@ class KornSW_PayedStreams_Plugin
         if (preg_match('/^kps_([A-Za-z0-9_]+)_a([01])$/', $Custom, $Match)) {
             $VideoId = str_replace('_','-', $Match[1]);
             $AutoPlay = $Match[2];
+        }
+
+        // Checkout of a logged-in user (custom = bare wpCustomerIdentity): the return context was stored
+        // server-side by the checkout endpoint, because "custom" carries the identity instead.
+        if ($VideoId === '' && is_user_logged_in() && KornSW_PayedStreams_Customer_Identity::ExtractFromCustom($Custom) !== '') {
+            $UserId = get_current_user_id();
+            $PendingAt = intval(get_user_meta($UserId, 'kornsw_ps_pending_return_at', true));
+            if ($PendingAt > 0 && (time() - $PendingAt) <= 30 * MINUTE_IN_SECONDS) {
+                $VideoId = sanitize_text_field((string)get_user_meta($UserId, 'kornsw_ps_pending_return_video', true));
+                if ($VideoId !== '') { $AutoPlay = get_user_meta($UserId, 'kornsw_ps_pending_return_autoplay', true) === '1' ? '1' : '0'; }
+            }
+            if ($VideoId !== '') {
+                delete_user_meta($UserId, 'kornsw_ps_pending_return_video');
+                delete_user_meta($UserId, 'kornsw_ps_pending_return_product');
+                delete_user_meta($UserId, 'kornsw_ps_pending_return_at');
+                delete_user_meta($UserId, 'kornsw_ps_pending_return_autoplay');
+            }
         }
 
         if ($VideoId === '') {
@@ -131,6 +161,7 @@ class KornSW_PayedStreams_Plugin
             delete_user_meta($UserId, 'kornsw_ps_pending_return_video');
             delete_user_meta($UserId, 'kornsw_ps_pending_return_product');
             delete_user_meta($UserId, 'kornsw_ps_pending_return_at');
+            delete_user_meta($UserId, 'kornsw_ps_pending_return_autoplay');
         }
 
         if ($VideoId !== '') {

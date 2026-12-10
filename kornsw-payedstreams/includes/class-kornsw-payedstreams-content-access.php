@@ -119,7 +119,8 @@ class KornSW_PayedStreams_Content_Access
             echo KornSW_PayedStreams_Shortcode::GetSameEmailHintMarkup();
             foreach ($Products as $Product) {
                 $Description = trim((string)$Product['description_override']) !== '' ? $Product['description_override'] : $Product['description'];
-                $Checkout = (new KornSW_PayedStreams_Digistore_Client())->NormalizeCheckoutUrl($Product['checkout_url'], $Product['external_id']);
+                // Server-side checkout endpoint: login (if required), already-owned check, prefill.
+                $Checkout = KornSW_PayedStreams_Checkout::GetCheckoutUrl((string)$Product['external_id'], '', false, (string)get_permalink($PostId));
                 echo '<div class="kornsw-ps-offer">';
                 echo '<h4>'.esc_html($Product['name']).'</h4>';
                 if ($Product['price_display'] !== '') { echo '<p class="kornsw-ps-price">'.esc_html($Product['price_display']).'</p>'; }

@@ -4,7 +4,7 @@ if (!defined('ABSPATH')) { exit; }
 /**
  * Resolves a Digistore24 order id (thank-you page / media library filter) and decides
  * whether the order belongs to a WordPress user. The assignment uses the same rule as
- * the rest of the plugin: the buyer email must equal the email of the WordPress account.
+ * the rest of the plugin: wpCustomerIdentity in "custom" first, buyer email otherwise.
  * Results are cached per user and order, so reloading the page does not call the API again.
  */
 class KornSW_PayedStreams_Order_Resolver
@@ -70,10 +70,7 @@ class KornSW_PayedStreams_Order_Resolver
             return array('state'=>self::StateUnavailable, 'product_ids'=>array());
         }
 
-        $IsOwned = is_array($Purchase)
-            && $Purchase['buyer_email'] !== ''
-            && !empty($Purchase['product_ids'])
-            && strtolower(trim($Purchase['buyer_email'])) === strtolower(trim((string)$User->user_email));
+        $IsOwned = $this->IsOwnedBy($Purchase, $UserId);
 
         if (!$IsOwned) {
             KornSW_PayedStreams_Logger::Log('INFO', 'Digistore24', 'Bestellung von der Dankeseite konnte dem Benutzer nicht zugeordnet werden.', array(
@@ -86,17 +83,49 @@ class KornSW_PayedStreams_Order_Resolver
             return $Foreign;
         }
 
+        $this->GrantFromPurchase($UserId, $Purchase);
         $Result = array('state'=>self::StateOwned, 'product_ids'=>$Purchase['product_ids']);
         set_transient($CacheKey, $Result, DAY_IN_SECONDS);
         return $Result;
     }
 
     /**
-     * If none of the ordered products is unlocked yet (IPN delayed or lost), the purchases
-     * of the user are synchronized immediately instead of waiting for the regular 6h refresh.
-     * Throttled to one sync per minute, so reloading the thank-you page cannot flood the API.
+     * Shared assignment rule (wpCustomerIdentity in "custom" first, buyer email otherwise):
+     * the order belongs to the user if the rule resolves to exactly this user.
      */
-    public function EnsureEntitlements($UserId, $Email, $ProductIds)
+    private function IsOwnedBy($Purchase, $UserId)
+    {
+        if (!is_array($Purchase) || empty($Purchase['product_ids'])) { return false; }
+        $Custom = isset($Purchase['custom']) ? (string)$Purchase['custom'] : '';
+        $OwnerUserId = KornSW_PayedStreams_Customer_Identity::ResolveBuyerUserId($Custom, (string)$Purchase['buyer_email']);
+        return $OwnerUserId > 0 && $OwnerUserId === intval($UserId);
+    }
+
+    /**
+     * Unlocks the products of an owned order directly from the getPurchase data, so purchases
+     * made with a different email (assigned via wpCustomerIdentity) work without a prior IPN.
+     * Only ever writes VALID entitlements and only for products that are not unlocked yet, so a
+     * differently structured API response can never revoke an existing unlock.
+     */
+    private function GrantFromPurchase($UserId, $Purchase)
+    {
+        if (!is_array($Purchase) || !isset($Purchase['raw']) || !is_array($Purchase['raw'])) { return; }
+        $Validity = (new KornSW_PayedStreams_Digistore_Client())->DetermineValidity($Purchase['raw']);
+        if (!$Validity['valid']) { return; }
+        $Valid = array_flip($this->Repository->GetValidProductIdsForUser($UserId));
+        foreach ($Purchase['product_ids'] as $ProductId) {
+            if (isset($Valid[(string)$ProductId])) { continue; }
+            $this->Repository->UpsertEntitlement($UserId, (string)$ProductId, true, $Validity['status'], $Validity['valid_until'], $Purchase['raw']);
+        }
+    }
+
+    /**
+     * If none of the ordered products is unlocked yet (IPN delayed or lost), the order is
+     * re-checked and the purchases of the user are synchronized immediately instead of waiting
+     * for the regular 6h refresh. Throttled to once per minute, so reloading the thank-you page
+     * cannot flood the API.
+     */
+    public function EnsureEntitlements($UserId, $Email, $ProductIds, $OrderId = '')
     {
         $Valid = array_flip($this->Repository->GetValidProductIdsForUser($UserId));
         foreach ($ProductIds as $ProductId) {
@@ -105,7 +134,12 @@ class KornSW_PayedStreams_Order_Resolver
         $LastSync = intval(get_user_meta($UserId, 'kornsw_ps_last_purchase_sync', true));
         if ($LastSync && time() - $LastSync < MINUTE_IN_SECONDS) { return; }
         try {
-            (new KornSW_PayedStreams_Digistore_Client())->SyncUserPurchases($UserId, $Email, $this->Repository);
+            $Client = new KornSW_PayedStreams_Digistore_Client();
+            if (self::SanitizeOrderId($OrderId) !== '') {
+                $Purchase = $Client->GetPurchase($OrderId);
+                if ($this->IsOwnedBy($Purchase, $UserId)) { $this->GrantFromPurchase($UserId, $Purchase); }
+            }
+            $Client->SyncUserPurchases($UserId, $Email, $this->Repository);
             update_user_meta($UserId, 'kornsw_ps_last_purchase_sync', time());
         } catch (Exception $Ex) {
             KornSW_PayedStreams_Logger::Exception('Digistore24', $Ex, array('context'=>'order_resolve_sync','user_id'=>$UserId));

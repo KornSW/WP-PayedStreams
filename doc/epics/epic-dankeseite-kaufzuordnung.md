@@ -122,3 +122,11 @@ Die signierte Dankeseiten-URL beweist nur, dass Digistore die URL erzeugt hat �
 - direktes Setzen der Anmelde-Cookies umgeht 2FA-/Lockout-Plugins (widerspricht der Plugin-Richtlinie, Abschnitt 8).
 
 Der sichere Weg mit fast gleichem Komfort ist die passwortlose Anmeldung per E-Mail-Link, die das Membersystem bereits anbietet.
+
+---
+
+## Zwillings-Epic im CustomerCenter (konzeptionell überlagernd, bei jeder Änderung abgleichen)
+
+- CustomerCenter: [Kauf-Einstieg, Kundenidentität und Dankes-Overlay](https://github.com/KornSW/WP-CustomerCenter/blob/master/doc/epics/epic-checkout-identity.md) (lokal: `../WP-CustomerCenter/doc/epics/epic-checkout-identity.md`) – dieselben Konzepte für Lizenzen und Credits, dort bereits umgesetzt (2026-12-10).
+- Gemeinsam und verbindlich für beide: Metafeld `wpCustomerIdentity` (Format, on demand, nie überschreiben, nur Zuordnung), `custom`-Format, Vorrang der Identität vor der E-Mail, Login-Umweg inkl. MemberSystem. Abweichungen nur bewusst und in beiden Epics dokumentiert; Abgleichtabelle im CustomerCenter-Epic.
+- Gegenstück zu diesem Shortcode: Das CustomerCenter zeigt auf jeder Seite mit `?digistoreorder=` ein Overlay, aber nur für Bestellungen mit CustomerCenter-Produkten (Lizenzen, Credits); bei reinen PayedStreams-Bestellungen bleibt es unsichtbar.

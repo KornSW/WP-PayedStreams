@@ -195,9 +195,14 @@ class KornSW_PayedStreams_Digistore_Client
             KornSW_PayedStreams_Logger::Log('WARNING', 'Digistore24', 'getPurchase lieferte keine verwertbare Käufer-E-Mail oder Produkt-ID.', array('keys'=>array_keys($Row),'has_email'=>$BuyerEmail !== '','product_count'=>count($ProductIds)));
         }
 
+        $Custom = $this->First($Row, array('custom'));
+        if (!is_scalar($Custom) && isset($Row['tracking']) && is_array($Row['tracking'])) { $Custom = $this->First($Row['tracking'], array('custom')); }
+
         return array(
             'order_id'=>(string)$OrderId,
             'buyer_email'=>sanitize_email($BuyerEmail),
+            'custom'=>is_scalar($Custom) ? sanitize_text_field((string)$Custom) : '',
+            'raw'=>$Row,
             // Numeric array keys become integers in PHP, product ids are always handled as strings.
             'product_ids'=>array_map('strval', array_keys($ProductIds)),
         );
@@ -211,6 +216,13 @@ class KornSW_PayedStreams_Digistore_Client
             if (!is_array($Purchase)) { continue; }
             $ProductId = $this->First($Purchase,array('product_id','productId','product')); if (is_array($ProductId)) { $ProductId=$this->First($ProductId,array('id','product_id')); }
             if ($ProductId === null || $ProductId === '') { continue; }
+            // A purchase whose "custom" carries the wpCustomerIdentity of ANOTHER user belongs to
+            // that user only, even if it was paid with this user's email address.
+            $IdentityUserId = KornSW_PayedStreams_Customer_Identity::FindUserId(KornSW_PayedStreams_Customer_Identity::ExtractFromCustom($this->First($Purchase, array('custom'))));
+            if ($IdentityUserId > 0 && $IdentityUserId !== intval($UserId)) {
+                KornSW_PayedStreams_Logger::Log('INFO', 'Kaufzuordnung', 'Kauf mit passender E-Mail gehört laut wpCustomerIdentity einem anderen Benutzer – übersprungen.', array('user_id'=>intval($UserId),'identity_user_id'=>$IdentityUserId,'product_id'=>(string)$ProductId));
+                continue;
+            }
             $BuyerId = $this->First($Purchase,array('buyer_id','buyerId','customer_id'));
             $BuyerEmail = $this->First($Purchase,array('buyer_email','email','buyer[email]')) ?: $Email;
             $Repository->LinkBuyer($UserId,$BuyerId,$BuyerEmail);

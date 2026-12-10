@@ -32,6 +32,7 @@ class KornSW_PayedStreams_Admin
         register_setting('kornsw_ps_settings','kornsw_ps_mediathek_url',array('sanitize_callback'=>'esc_url_raw'));
         register_setting('kornsw_ps_settings','kornsw_ps_member_registration_url',array('sanitize_callback'=>'esc_url_raw'));
         register_setting('kornsw_ps_settings','kornsw_ps_login_target',array('sanitize_callback'=>array($this,'SanitizeLoginTarget')));
+        register_setting('kornsw_ps_settings','kornsw_ps_checkout_requires_login',array('sanitize_callback'=>array($this,'Bool')));
         register_setting('kornsw_ps_settings','kornsw_ps_bunny_token_key',array('sanitize_callback'=>'sanitize_text_field'));
         register_setting('kornsw_ps_settings','kornsw_ps_ipn_secret',array('sanitize_callback'=>'sanitize_text_field'));
         register_setting('kornsw_ps_settings','kornsw_ps_player_token_ttl',array('sanitize_callback'=>'absint'));
@@ -84,6 +85,7 @@ class KornSW_PayedStreams_Admin
         echo '<option value="auto" ' . selected($LoginTarget !== 'wordpress', true, false) . '>Automatisch: KornSW-Membersystem, falls aktiv – sonst WordPress-Login</option>';
         echo '<option value="wordpress" ' . selected($LoginTarget, 'wordpress', false) . '>Immer WordPress-Login (wp-login.php)</option>';
         echo '</select><p class="description">Ziel aller „Einloggen“-Links von PayedStreams (mit Rücksprung auf die aktuelle Seite). Beim Membersystem wird das Onboarding übersprungen. Aktuell: ' . (function_exists('kmembers') ? 'Membersystem ist aktiv.' : 'Membersystem ist nicht aktiv.') . '</p></td></tr>';
+        echo '<tr><th>Kauf nur mit Login</th><td><label><input type="checkbox" name="kornsw_ps_checkout_requires_login" value="1" ' . checked(KornSW_PayedStreams_Checkout::RequiresLogin(), true, false) . '> Käufe nur für angemeldete Benutzer starten</label><p class="description">Angebote bleiben für alle sichtbar. Gäste werden bei „Kaufen“ zuerst zum Login geleitet und danach direkt weiter zum Bestellformular. Eingeloggte Käufe werden über das Benutzer-Metafeld wpCustomerIdentity zugeordnet – auch bei abweichender E-Mail-Adresse. Standard: an.</p></td></tr>';
         $this->Field('Bunny Wiedergabe-Token-Key','kornsw_ps_bunny_token_key',true,'Token Authentication Key für geschützte Wiedergabe.');
         $this->Field('Digistore24 IPN Passwort','kornsw_ps_ipn_secret',true,'Gemeinsames Secret der generischen Digistore24-IPN-Verbindung.');
         $this->Field('Player-Token Gültigkeit (Sek.)','kornsw_ps_player_token_ttl',false);

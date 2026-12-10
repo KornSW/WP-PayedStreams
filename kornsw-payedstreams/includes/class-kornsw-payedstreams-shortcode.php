@@ -57,19 +57,19 @@ class KornSW_PayedStreams_Shortcode
     }
 
     /**
-     * Hint shown before every purchase button: the purchase is assigned to the WordPress
-     * account via the email address, so the buyer must use the same one at Digistore24.
+     * Hint shown before every purchase button, depending on how the purchase will be assigned:
+     * logged-in users are assigned via wpCustomerIdentity (email may differ), guests are either
+     * led through the login first or - if guest checkout is allowed - assigned via the email.
      */
     public static function GetSameEmailHintMarkup()
     {
-        $Html = '<p class="kornsw-ps-email-hint"><strong>Wichtig:</strong> ';
         if (is_user_logged_in()) {
-            $Html .= 'Bitte verwenden Sie beim Kauf dieselbe E-Mail-Adresse wie für Ihr Konto hier (<strong>' . esc_html(wp_get_current_user()->user_email) . '</strong>).';
-        } else {
-            $Html .= 'Bitte melden Sie sich vor dem Kauf hier an bzw. registrieren Sie sich und verwenden Sie beim Kauf dieselbe E-Mail-Adresse wie für Ihr Konto.';
+            return '<p class="kornsw-ps-email-hint">Ihre Kontodaten werden in das Bestellformular übernommen – Ihr Kauf wird automatisch Ihrem Konto hier zugeordnet.</p>';
         }
-        $Html .= ' Nur so kann Ihr Kauf automatisch freigeschaltet werden.</p>';
-        return $Html;
+        if (KornSW_PayedStreams_Checkout::RequiresLogin()) {
+            return '<p class="kornsw-ps-email-hint">Vor dem Kauf melden Sie sich kurz an bzw. registrieren sich – so wird Ihr Kauf automatisch Ihrem Konto zugeordnet.</p>';
+        }
+        return '<p class="kornsw-ps-email-hint"><strong>Wichtig:</strong> Bitte melden Sie sich vor dem Kauf hier an bzw. registrieren Sie sich und verwenden Sie beim Kauf dieselbe E-Mail-Adresse wie für Ihr Konto. Nur so kann Ihr Kauf automatisch freigeschaltet werden.</p>';
     }
 
     private function EnsureFrontendAssets()
@@ -82,6 +82,8 @@ class KornSW_PayedStreams_Shortcode
             'loginUrl' => wp_login_url(),
             'memberUrl' => $this->GetMemberUrl(),
             'isLoggedIn' => is_user_logged_in() ? 1 : 0,
+            // Base of the server-side checkout endpoint (KornSW_PayedStreams_Checkout).
+            'checkoutBase' => home_url('/'),
             'messages' => array(
                 'unavailable' => 'Video vorübergehend nicht verfügbar.',
                 'notAllowed' => 'Für diesen Inhalt besteht aktuell keine Freischaltung.',
@@ -344,7 +346,7 @@ class KornSW_PayedStreams_Shortcode
         }
 
         // Scenario 2: the order belongs to the user.
-        $Resolver->EnsureEntitlements($UserId, (string)$User->user_email, $Resolution['product_ids']);
+        $Resolver->EnsureEntitlements($UserId, (string)$User->user_email, $Resolution['product_ids'], $OrderId);
         $Items = $this->Repository->GetVideosForProducts($Resolution['product_ids']);
         if (empty($Items)) {
             return '<div class="kornsw-ps-order is-owned">'
