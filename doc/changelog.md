@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.1.1
+released **2026-12-10**, including:
+ - aktuelisieren-knopf weg
+
+
 ## v 1.1.0
 released **2026-12-10**, including:
  - **New Feature:** Kauf-Einstieg mit Loginpflicht, Vorbefüllung und Kaufzuordnung per wpCustomerIdentity

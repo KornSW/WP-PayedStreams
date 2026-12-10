@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.1.0",
+  "currentVersionWithSuffix": "1.1.1",
   "releaseType": "",
-  "currentVersion": "1.1.0",
+  "currentVersion": "1.1.1",
   "currentMajor": 1,
   "currentMinor": 1,
-  "currentFix": 0,
-  "previousVersion": "1.0.11",
-  "changeGrade": "minor",
-  "versionTimeInfo": "10:52:36",
+  "currentFix": 1,
+  "previousVersion": "1.1.0",
+  "changeGrade": "fix",
+  "versionTimeInfo": "11:51:58",
   "versionDateInfo": "2026-12-10",
-  "versionNotes": "- **New Feature:** Kauf-Einstieg mit Loginpflicht, Vorbefüllung und Kaufzuordnung per wpCustomerIdentity\n"
+  "versionNotes": "- aktuelisieren-knopf weg\n"
 }

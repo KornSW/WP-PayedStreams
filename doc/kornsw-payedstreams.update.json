@@ -1,14 +1,14 @@
 {
   "name": "KornSW PayedStreams",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "KornSW",
   "homepage": "https://github.com/KornSW/WP-PayedStreams",
-  "download_url": "https://github.com/KornSW/WP-PayedStreams/releases/download/v1.1.0/kornsw-payedstreams.zip",
+  "download_url": "https://github.com/KornSW/WP-PayedStreams/releases/download/v1.1.1/kornsw-payedstreams.zip",
   "requires": "",
   "requires_php": "",
   "tested": "",
   "sections": {
     "description": "Verbindet WordPress, Digistore24 und Bunny Stream zu einer zentralen Mediathek mit Kauf-, Rollen- und Benutzerberechtigungen.",
-    "changelog": "<h4>Version 1.1.0</h4><ul><li>**New Feature:** Kauf-Einstieg mit Loginpflicht, Vorbefüllung und Kaufzuordnung per wpCustomerIdentity</li></ul>"
+    "changelog": "<h4>Version 1.1.1</h4><ul><li>aktuelisieren-knopf weg</li></ul>"
   }
 }
