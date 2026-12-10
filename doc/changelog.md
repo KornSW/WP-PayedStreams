@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.1.0
+released **2026-12-10**, including:
+ - **New Feature:** Kauf-Einstieg mit Loginpflicht, Vorbefüllung und Kaufzuordnung per wpCustomerIdentity
+
+
 ## v 1.0.11
 released **2026-12-09**, including:
  - docs: add epic for authenticated checkout and WordPress user ID matching
