@@ -13,6 +13,7 @@ class KornSW_PayedStreams_Plugin
         (new KornSW_PayedStreams_Content_Access($Repository))->Register();
         (new KornSW_PayedStreams_Rest($Repository))->Register();
         (new KornSW_PayedStreams_Checkout($Repository))->Register();
+        (new KornSW_PayedStreams_Price_Refresh($Repository))->Register();
         add_action('init', array($this, 'HandleDigistoreIpn'), 0);
         add_action('template_redirect', array($this, 'HandlePurchaseReturn'));
     }

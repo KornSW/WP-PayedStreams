@@ -82,6 +82,8 @@ class KornSW_PayedStreams_Shortcode
             'loginUrl' => wp_login_url(),
             'memberUrl' => $this->GetMemberUrl(),
             'isLoggedIn' => is_user_logged_in() ? 1 : 0,
+            // Only administrators see the manual "Preis aktualisieren" button (forces a live price).
+            'canManage' => current_user_can('manage_kornsw_payedstreams') ? 1 : 0,
             // Base of the server-side checkout endpoint (KornSW_PayedStreams_Checkout).
             'checkoutBase' => home_url('/'),
             'messages' => array(

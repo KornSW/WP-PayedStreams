@@ -35,6 +35,7 @@ require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-acce
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-order-resolver.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-customer-identity.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-checkout.php';
+require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-price-refresh.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-content-access.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-rest.php';
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-admin.php';
@@ -42,6 +43,7 @@ require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-shor
 require_once KORNSW_PAYEDSTREAMS_PATH . 'includes/class-kornsw-payedstreams-plugin.php';
 
 register_activation_hook(__FILE__, array('KornSW_PayedStreams_Activator', 'Activate'));
+register_deactivation_hook(__FILE__, array('KornSW_PayedStreams_Price_Refresh', 'Unschedule'));
 
 $KornSW_PayedStreams_Plugin = new KornSW_PayedStreams_Plugin();
 $KornSW_PayedStreams_Plugin->Run();
