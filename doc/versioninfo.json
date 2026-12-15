@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.1.1",
+  "currentVersionWithSuffix": "1.2.0",
   "releaseType": "",
-  "currentVersion": "1.1.1",
+  "currentVersion": "1.2.0",
   "currentMajor": 1,
-  "currentMinor": 1,
-  "currentFix": 1,
-  "previousVersion": "1.1.0",
-  "changeGrade": "fix",
-  "versionTimeInfo": "11:51:58",
-  "versionDateInfo": "2026-12-10",
-  "versionNotes": "- aktuelisieren-knopf weg\n"
+  "currentMinor": 2,
+  "currentFix": 0,
+  "previousVersion": "1.1.1",
+  "changeGrade": "minor",
+  "versionTimeInfo": "16:32:11",
+  "versionDateInfo": "2026-12-15",
+  "versionNotes": "- **New Feature:** Transparenz bei Bundles und Abos in Kauf-Dialog und Mediathek\n"
 }
