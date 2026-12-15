@@ -10,11 +10,13 @@ class KornSW_PayedStreams_Shortcode
 
     private $Repository;
     private $Access;
+    private $Offers;
 
     public function __construct($Repository)
     {
         $this->Repository = $Repository;
         $this->Access = new KornSW_PayedStreams_Access($Repository);
+        $this->Offers = new KornSW_PayedStreams_Offers($Repository);
     }
 
     public function Register()
@@ -148,6 +150,7 @@ class KornSW_PayedStreams_Shortcode
         $Cards = array();
         $RoleFilters = array();
         $ProductNames = array();
+        $ProductRows = array();
         $ProductCardCounts = array();
         $ValidProductIds = $UserId ? array_flip($this->Repository->GetValidProductIdsForUser($UserId)) : array();
         $CurrentUser = $UserId ? wp_get_current_user() : null;
@@ -159,7 +162,8 @@ class KornSW_PayedStreams_Shortcode
             if (empty($Mappings)) { continue; }
 
             $Decision = $this->Access->CanView($Item['external_id'], $UserId);
-            $Products = $this->Repository->GetProductsForVideo($Item['external_id']);
+            // Offer order: single-video products first, then bundles/subscriptions, each by smallest price.
+            $Products = $this->Offers->SortProducts($this->Repository->GetProductsForVideo($Item['external_id']));
             $IsPlayable = $Item['source_type'] !== 'post';
             $Progress = ($UserId && $IsPlayable) ? $this->Repository->GetProgress($UserId, $Item['external_id']) : null;
             $MappedProducts = array();
@@ -182,7 +186,7 @@ class KornSW_PayedStreams_Shortcode
                     }
                 }
             }
-            foreach ($Products as $Product) { $ProductNames[(string)$Product['external_id']] = $Product['name']; }
+            foreach ($Products as $Product) { $ProductNames[(string)$Product['external_id']] = $Product['name']; $ProductRows[(string)$Product['external_id']] = $Product; }
 
             // A role-only restriction is defined by the mappings themselves, not by whatever
             // product metadata happens to be returned for the content. This distinction is
@@ -215,6 +219,30 @@ class KornSW_PayedStreams_Shortcode
                 'has_purchase_offer'=>$HasPurchaseOffer,
             );
         }
+
+        // Own tiles for bundles and subscriptions (visible products only): subscriptions with at least
+        // one playable video, one-time products with at least two. Not purchased ones first.
+        $BuyableTiles = array();
+        $OwnedTiles = array();
+        foreach ($this->Offers->SortProducts($this->Repository->GetProducts(true)) as $Product) {
+            $ProductId = (string)$Product['external_id'];
+            $Count = $this->Offers->GetVideoCount($ProductId);
+            $Kind = $this->Offers->GetKind($Product);
+            if ($Count < 1 || ($Kind !== KornSW_PayedStreams_Offers::KindSubscription && $Count < 2)) { continue; }
+            $Tile = array('product'=>$Product, 'owned'=>isset($ValidProductIds[$ProductId]), 'count'=>$Count, 'kind'=>$Kind);
+            if ($Tile['owned']) { $OwnedTiles[] = $Tile; } else { $BuyableTiles[] = $Tile; }
+            $ProductRows[$ProductId] = $Product;
+        }
+        $ProductTiles = array_merge($BuyableTiles, $OwnedTiles);
+
+        // Product entries of the filter: previous ones (products with several cards) plus every product
+        // that has its own tile (a click on the tile selects it).
+        $FilterProducts = array();
+        foreach ($ProductCardCounts as $ProductId=>$Count) {
+            if ($Count <= 1 || !isset($ProductNames[$ProductId])) { continue; }
+            $FilterProducts[(string)$ProductId] = true;
+        }
+        foreach ($ProductTiles as $Tile) { $FilterProducts[(string)$Tile['product']['external_id']] = true; }
 
         // The cards keep the repository order: newest content first (content_date DESC).
         $Years = array();
@@ -267,9 +295,10 @@ class KornSW_PayedStreams_Shortcode
         echo '<option value="buyable">Kaufbare Inhalte</option>';
         echo '<option value="external">Außerhalb der Mediathek</option>';
         foreach ($RoleFilters as $Slug=>$Name) { echo '<option value="role:' . esc_attr($Slug) . '">' . esc_html($Name) . '</option>'; }
-        foreach ($ProductCardCounts as $ProductId=>$Count) {
-            if ($Count <= 1 || !isset($ProductNames[$ProductId])) { continue; }
-            echo '<option value="product:' . esc_attr($ProductId) . '">' . esc_html($ProductNames[$ProductId] . ' (Bundle)') . '</option>';
+        foreach (array_keys($FilterProducts) as $ProductId) {
+            $Product = $ProductRows[(string)$ProductId];
+            $Suffix = $this->Offers->GetKind($Product) === KornSW_PayedStreams_Offers::KindSubscription ? ' (ABO)' : ' (Bundle)';
+            echo '<option value="product:' . esc_attr($ProductId) . '">' . esc_html($Product['name'] . $Suffix) . '</option>';
         }
         if (!empty($Years)) {
             echo '<optgroup label="Jahr">';
@@ -280,7 +309,9 @@ class KornSW_PayedStreams_Shortcode
         echo '<label class="kornsw-ps-search-label">Suche <input type="search" class="kornsw-ps-search" placeholder="Titel durchsuchen …" autocomplete="off"></label>';
         if (is_user_logged_in()) { echo '<button type="button" class="kornsw-ps-purchases-open" title="Meine Käufe" aria-label="Meine Käufe">🛍️</button>'; } else { echo '<span class="kornsw-ps-login-warning-inline">Sie sind nicht eingeloggt und sehen daher keine gekauften Videos – <a href="' . esc_url($this->GetMemberUrl()) . '">hier anmelden</a>!</span>'; }
         echo '</div>';
+        echo '<div class="kornsw-ps-product-bar" hidden></div>';
         echo '<div class="kornsw-ps-grid">';
+        foreach ($ProductTiles as $Tile) { $this->RenderProductTile($Tile); }
         foreach ($Cards as $Card) { $this->RenderCard($Card); }
         echo '</div><p class="kornsw-ps-empty" hidden>Keine passenden Inhalte gefunden.</p></div></div>';
         if (is_user_logged_in()) {
@@ -482,28 +513,51 @@ class KornSW_PayedStreams_Shortcode
         if ($ContentDate !== '') { echo '<span class="kornsw-ps-card-date">' . esc_html($ContentDate) . '</span>'; }
         if ($V['duration_seconds']) { echo '<span>' . esc_html($this->FormatDuration($V['duration_seconds'])) . '</span>'; }
         elseif ($V['source_type'] === 'post') { echo '<span>Außerhalb der Mediathek öffnen ↗</span>'; }
-        if (!$Allowed) { $Price = $this->LowestPrice($Card['products']); if ($Price !== '') { echo '<span class="kornsw-ps-card-price">ab ' . esc_html($Price) . '</span>'; } }
+        if (!$Allowed) { $Price = $this->Offers->GetLowestPriceText($Card['products']); if ($Price !== '') { echo '<span class="kornsw-ps-card-price">ab ' . esc_html($Price) . '</span>'; } }
         echo '</div></button><script type="application/json" class="kornsw-ps-products-json">' . wp_json_encode(array_map(array($this, 'PublicProduct'), $Card['products']), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
     }
 
-    private function LowestPrice($Products)
+    /**
+     * Tile of a bundle or subscription: mosaic of up to 16 thumbnails of the contained playable
+     * videos with a counter. Shown in "Alle Inhalte", "Kaufbare Inhalte" (not purchased) and
+     * "Gekaufte Inhalte" (purchased); a click selects the product in the filter (frontend.js).
+     */
+    private function RenderProductTile($Tile)
     {
-        foreach ($Products as $Product) { if (trim((string)$Product['price_display']) !== '') { return trim((string)$Product['price_display']); } }
-        return '';
+        $Product = $Tile['product'];
+        $ProductId = (string)$Product['external_id'];
+        $Count = intval($Tile['count']);
+        $IsSubscription = $Tile['kind'] === KornSW_PayedStreams_Offers::KindSubscription;
+        $Videos = array();
+        foreach ($this->Repository->GetVideosForProducts(array($ProductId)) as $Video) {
+            if ($Video['source_type'] === 'post') { continue; }
+            $Videos[] = $Video;
+            if (count($Videos) >= 16) { break; }
+        }
+        $Grid = 4;
+        if ($Count <= 4) { $Grid = 2; } elseif ($Count <= 9) { $Grid = 3; }
+
+        $Classes = array('kornsw-ps-card', 'kornsw-ps-product-card', $Tile['owned'] ? 'is-owned-product' : 'is-buyable-product');
+        echo '<article class="' . esc_attr(implode(' ', $Classes)) . '" data-product-card="' . esc_attr($ProductId) . '" data-owned="' . ($Tile['owned'] ? '1' : '0') . '" data-title="' . esc_attr($Product['name']) . '">';
+        echo '<button type="button" class="kornsw-ps-card-action"><div class="kornsw-ps-thumb kornsw-ps-mosaic is-grid-' . intval($Grid) . '">';
+        for ($Index = 0; $Index < $Grid * $Grid; $Index++) {
+            if (isset($Videos[$Index]) && $Videos[$Index]['thumbnail_url']) { echo '<img loading="lazy" src="' . esc_url($Videos[$Index]['thumbnail_url']) . '" alt="">'; }
+            else { echo '<span class="kornsw-ps-mosaic-cell"></span>'; }
+        }
+        echo '<span class="kornsw-ps-mosaic-count">' . esc_html($Count === 1 ? '1 Video' : $Count . ' Videos') . '</span>';
+        if ($Tile['owned']) { echo '<span class="kornsw-ps-badge is-purchased" title="Gekauft">🛒<i>✓</i></span>'; }
+        echo '</div><div class="kornsw-ps-card-body"><strong>' . esc_html($Product['name']) . '</strong>';
+        echo '<span class="kornsw-ps-type ' . ($IsSubscription ? 'is-abo' : 'is-bundle') . '">' . ($IsSubscription ? 'ABO' : 'Bundle') . '</span>';
+        if (!$Tile['owned']) {
+            $Price = $this->Offers->GetMinPrice($Product);
+            if ($Price['text'] !== '') { echo '<span class="kornsw-ps-card-price">ab ' . esc_html($Price['text']) . '</span>'; }
+        }
+        echo '</div></button><script type="application/json" class="kornsw-ps-product-json">' . wp_json_encode($this->PublicProduct($Product), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
     }
 
     public function PublicProduct($Product)
     {
-        $Description = trim((string)$Product['description_override']) !== '' ? $Product['description_override'] : $Product['description'];
-        $Checkout = (new KornSW_PayedStreams_Digistore_Client())->NormalizeCheckoutUrl($Product['checkout_url'], $Product['external_id']);
-        return array(
-            'id'=>$Product['external_id'],
-            'name'=>$Product['name'],
-            'description'=>wp_strip_all_tags($Description),
-            'price'=>$Product['price_display'],
-            'checkout_url'=>$Checkout,
-            'featured'=>intval($Product['featured']) === 1,
-        );
+        return $this->Offers->PublicProduct($Product);
     }
 
     /**

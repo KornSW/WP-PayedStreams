@@ -102,6 +102,9 @@ class KornSW_PayedStreams_Content_Access
             $Product = $this->Repository->GetProduct($ProductId);
             if ($Product && intval($Product['visible']) === 1) { $Products[] = $Product; }
         }
+        // Same order and offer details as the purchase dialog of the media library.
+        $Offers = new KornSW_PayedStreams_Offers($this->Repository);
+        $Products = $Offers->SortProducts($Products);
 
         ob_start();
         echo '<div class="kornsw-ps-protected-content">';
@@ -122,9 +125,17 @@ class KornSW_PayedStreams_Content_Access
                 // Server-side checkout endpoint: login (if required), already-owned check, prefill.
                 $Checkout = KornSW_PayedStreams_Checkout::GetCheckoutUrl((string)$Product['external_id'], '', false, (string)get_permalink($PostId));
                 echo '<div class="kornsw-ps-offer">';
-                echo '<h4>'.esc_html($Product['name']).'</h4>';
-                if ($Product['price_display'] !== '') { echo '<p class="kornsw-ps-price">'.esc_html($Product['price_display']).'</p>'; }
-                if (trim(wp_strip_all_tags($Description)) !== '') { echo '<p>'.esc_html(wp_trim_words(wp_strip_all_tags($Description), 45)).'</p>'; }
+                // No "nur dieses Video" badge here: the page itself is not a video.
+                $Badge = $Offers->GetBadge($Product);
+                $BadgeMarkup = $Badge !== KornSW_PayedStreams_Offers::BadgeSingle ? ' <span class="kornsw-ps-type is-'.esc_attr($Badge).'">'.esc_html(KornSW_PayedStreams_Offers::GetBadgeLabel($Badge)).'</span>' : '';
+                echo '<h4>'.esc_html($Product['name']).$BadgeMarkup.'</h4>';
+                $Plans = $Offers->GetPlanTexts($Product);
+                if (!empty($Plans)) {
+                    echo '<p class="kornsw-ps-price">'.implode(' <span class="kornsw-ps-or">oder</span> ', array_map('esc_html', $Plans)).'</p>';
+                } elseif ($Product['price_display'] !== '') {
+                    echo '<p class="kornsw-ps-price">'.esc_html($Product['price_display']).'</p>';
+                }
+                if (trim(wp_strip_all_tags($Description)) !== '') { echo '<p class="kornsw-ps-offer-desc">'.esc_html(wp_trim_words(wp_strip_all_tags($Description), 45)).'</p>'; }
                 echo '<p><a class="button button-primary" href="'.esc_url($Checkout).'">Kaufen</a></p>';
                 echo '</div>';
             }

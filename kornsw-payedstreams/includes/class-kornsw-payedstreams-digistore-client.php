@@ -65,6 +65,62 @@ class KornSW_PayedStreams_Digistore_Client
         return $this->NormalizeProductRow($Row);
     }
 
+    /**
+     * Loads the payment plans of a product (Digistore24 API listPaymentPlans) and normalizes them to
+     * array('id','name','first_amount','other_amounts','currency','number_of_installments',
+     * 'first_billing_interval','other_billing_intervals','test_interval','is_active').
+     * number_of_installments: 0 = subscription (unlimited), 1 = single payment, >= 2 = installments, null = unknown.
+     * Amounts are null if the API does not deliver them. Throws on transport/API errors.
+     */
+    public function ListPaymentPlans($ProductId)
+    {
+        $Data = $this->Call('listPaymentPlans', array('product_id'=>$ProductId));
+        $Rows = $this->ExtractList($Data, array('payment_plans','paymentplans','paymentPlans','plans','items'));
+        $Result = array();
+        foreach ($Rows as $Row) {
+            if (!is_array($Row)) { continue; }
+            $Installments = $this->FirstScalar($Row, array('number_of_installments','numberOfInstallments','installments'));
+            $Active = $this->FirstScalar($Row, array('is_active','isActive','active'));
+            $Result[] = array(
+                'id'=>(string)$this->FirstScalar($Row, array('id','payment_plan_id','paymentplan_id')),
+                'name'=>(string)$this->FirstScalar($Row, array('name','title')),
+                'first_amount'=>$this->ParseAmount($this->FirstScalar($Row, array('first_amount','firstAmount','amount'))),
+                'other_amounts'=>$this->ParseAmount($this->FirstScalar($Row, array('other_amounts','otherAmounts','other_amount'))),
+                'currency'=>strtoupper((string)$this->FirstScalar($Row, array('currency','currency_code'))),
+                'number_of_installments'=>is_numeric($Installments) ? intval($Installments) : null,
+                'first_billing_interval'=>strtolower((string)$this->FirstScalar($Row, array('first_billing_interval','firstBillingInterval'))),
+                'other_billing_intervals'=>strtolower((string)$this->FirstScalar($Row, array('other_billing_intervals','otherBillingIntervals','billing_interval'))),
+                'test_interval'=>strtolower((string)$this->FirstScalar($Row, array('test_interval','testInterval','trial_interval'))),
+                'is_active'=>$Active === null ? true : $this->ToBool($Active),
+            );
+        }
+        if (!empty($Rows) && count(array_filter($Result, function ($Plan) { return $Plan['first_amount'] !== null || $Plan['other_amounts'] !== null; })) === 0) {
+            // Diagnosis for the live check: which fields does listPaymentPlans really deliver?
+            $FirstRow = is_array($Rows[0]) ? $Rows[0] : array();
+            KornSW_PayedStreams_Logger::Log('WARNING', 'Digistore24', 'Zahlungspläne von Produkt ' . $ProductId . ' ohne Beträge geliefert (Felder: ' . implode(', ', array_keys($FirstRow)) . ').', array('product_id'=>(string)$ProductId,'fields'=>array_keys($FirstRow)));
+        }
+        return $Result;
+    }
+
+    /**
+     * Parses an amount (number or text like "9,90" / "9.90 EUR") to float, null if not numeric.
+     */
+    private function FirstScalar($Array, $Keys)
+    {
+        $Value = $this->First($Array, $Keys);
+        return is_scalar($Value) ? $Value : null;
+    }
+
+    private function ParseAmount($Value)
+    {
+        if ($Value === null || $Value === '') { return null; }
+        if (is_int($Value) || is_float($Value)) { return (float)$Value; }
+        $Text = (string)$Value;
+        $Candidate = str_replace(array('.', ','), array('', '.'), preg_replace('/[^0-9,\.\-]/', '', $Text));
+        if (substr_count($Text, '.') === 1 && substr_count($Text, ',') === 0) { $Candidate = preg_replace('/[^0-9\.\-]/', '', $Text); }
+        return is_numeric($Candidate) ? (float)$Candidate : null;
+    }
+
     private function NormalizeProductRow($Row)
     {
         $Id = $this->First($Row, array('id','product_id','productId'));

@@ -53,3 +53,26 @@
 .kornsw-ps-order-count{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.76);color:#fff;border-radius:999px;padding:5px 10px;font-size:.86em;font-weight:700}
 .kornsw-ps-order-title span{display:block;font-size:.88em;opacity:.72;margin-top:3px}
 @media(max-width:700px){.kornsw-ps-player-shell{aspect-ratio:16/9;max-height:none}.kornsw-ps-grid{grid-template-columns:1fr 1fr;gap:10px}.kornsw-ps-toolbar select,.kornsw-ps-toolbar .kornsw-ps-search{min-width:0;width:100%}.kornsw-ps-purchase-row{display:block}.kornsw-ps-purchase-status{text-align:left;margin-top:6px}}
+/* Offers: type badge, smaller description, plans "oder"-separated */
+.kornsw-ps-type{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.5;letter-spacing:.01em;white-space:nowrap;background:#e2e8f0;color:#1e293b}
+.kornsw-ps-type.is-bundle{background:#fef3c7;color:#78350f}.kornsw-ps-type.is-abo{background:#ede9fe;color:#4c1d95}
+.kornsw-ps-offer .kornsw-ps-offer-desc{font-size:.82em;line-height:1.4;opacity:.82}
+.kornsw-ps-offer .kornsw-ps-price{font-weight:600}.kornsw-ps-or{font-weight:400;opacity:.65;font-size:.88em;margin:0 2px}
+/* Filter: clearly visible dropdown arrow, independent of the theme */
+.kornsw-ps-toolbar select.kornsw-ps-filter{-webkit-appearance:none;-moz-appearance:none;appearance:none;box-sizing:border-box;min-height:36px;padding:6px 38px 6px 10px;border:1px solid #8c8f94;border-radius:6px;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 7l6 6 6-6' fill='none' stroke='%231d2327' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center/16px 16px}
+.kornsw-ps-toolbar select.kornsw-ps-filter::-ms-expand{display:none}
+/* Bundle / subscription tiles: thumbnail mosaic with counter */
+.kornsw-ps-mosaic{display:grid;gap:1px;background:#cbd5e1}
+.kornsw-ps-mosaic.is-grid-2{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}
+.kornsw-ps-mosaic.is-grid-3{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.kornsw-ps-mosaic.is-grid-4{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
+.kornsw-ps-mosaic img{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+.kornsw-ps-mosaic-cell{display:block;background:#e2e8f0}
+.kornsw-ps-mosaic-count{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;background:rgba(0,0,0,.74);color:#fff;border-radius:999px;padding:7px 14px;font-weight:800;font-size:1.05em;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.kornsw-ps-product-card .kornsw-ps-card-body .kornsw-ps-type{display:inline-block;margin:5px 0 0;font-size:11px;opacity:1}
+.kornsw-ps-product-card .kornsw-ps-card-body .kornsw-ps-type.is-bundle{color:#78350f!important}.kornsw-ps-product-card .kornsw-ps-card-body .kornsw-ps-type.is-abo{color:#4c1d95!important}
+/* Purchase bar above the list when a not purchased bundle/subscription is selected */
+.kornsw-ps-product-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:2px solid #6b21a8;border-radius:9px;background:#faf5ff;color:#1d2327}
+.kornsw-ps-product-bar[hidden]{display:none}
+.kornsw-ps-product-bar-info{min-width:0}.kornsw-ps-product-bar-price{display:inline-block;margin-left:10px;font-weight:700}
+.kornsw-ps-product-bar-plans{display:block;font-size:.85em;opacity:.8;margin-top:3px}

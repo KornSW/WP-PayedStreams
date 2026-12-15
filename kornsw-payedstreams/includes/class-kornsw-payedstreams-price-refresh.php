@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) { exit; }
  *   15 minutes - and at most one attempt per product and 15 minutes, also if it fails;
  * - administrators may force a live call ("Preis aktualisieren");
  * - WP-Cron every 4 hours for all visible products.
+ * Together with the price, the payment plans of the product are refreshed (listPaymentPlans).
  * The cached product always stays as it is if Digistore24 is not reachable.
  */
 class KornSW_PayedStreams_Price_Refresh
@@ -75,7 +76,35 @@ class KornSW_PayedStreams_Price_Refresh
         } catch (Exception $Ex) {
             KornSW_PayedStreams_Logger::Exception('Digistore24', $Ex, array('product_id'=>(string)$ProductId,'fallback'=>'cache'));
         }
+        $this->RefreshPaymentPlans($ProductId);
         return $Cached;
+    }
+
+    /**
+     * Loads the payment plans of a product live; on any error the cached plans stay as they are.
+     */
+    public function RefreshPaymentPlans($ProductId)
+    {
+        try {
+            $Plans = (new KornSW_PayedStreams_Digistore_Client())->ListPaymentPlans($ProductId);
+            // Never replace known plans by a worse answer (empty list or plans without amounts):
+            // a Digistore24 product always has at least one plan, so that is a format/API issue.
+            $Cached = $this->Repository->GetPaymentPlans($ProductId);
+            if (!empty($Cached) && (!$this->HasAmounts($Plans) && $this->HasAmounts($Cached) || empty($Plans))) { return false; }
+            $this->Repository->SavePaymentPlans($ProductId, $Plans);
+            return true;
+        } catch (Exception $Ex) {
+            KornSW_PayedStreams_Logger::Exception('Digistore24', $Ex, array('product_id'=>(string)$ProductId,'context'=>'payment_plans','fallback'=>'cache'));
+            return false;
+        }
+    }
+
+    private function HasAmounts($Plans)
+    {
+        foreach ((array)$Plans as $Plan) {
+            if (is_array($Plan) && (isset($Plan['first_amount']) || isset($Plan['other_amounts']))) { return true; }
+        }
+        return false;
     }
 
     /**

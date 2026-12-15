@@ -260,6 +260,46 @@ class KornSW_PayedStreams_Repository
         )));
     }
 
+    /**
+     * Number of playable contents (videos, no external posts) mapped to a product.
+     */
+    public function GetPlayableVideoCountForProduct($ProductId)
+    {
+        global $wpdb;
+        return intval($wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(DISTINCT v.external_id)
+             FROM {$this->Table('mappings')} m
+             INNER JOIN {$this->Table('videos')} v ON v.external_id=m.video_external_id
+             WHERE m.grant_type='product' AND m.grant_key=%s AND v.source_type<>'post'",
+            $ProductId
+        )));
+    }
+
+    /**
+     * Cached Digistore24 payment plans of a product (normalized, see Digistore_Client::ListPaymentPlans()).
+     * One non-autoloaded option per product (kornsw_ps_payment_plans_<id>) instead of a table column:
+     * no schema change, and concurrent refreshes of different products cannot overwrite each other.
+     */
+    public function GetPaymentPlans($ProductId)
+    {
+        $Stored = get_option($this->PaymentPlansOption($ProductId), array());
+        if (!is_array($Stored) || !isset($Stored['plans']) || !is_array($Stored['plans'])) { return array(); }
+        return $Stored['plans'];
+    }
+
+    public function SavePaymentPlans($ProductId, $Plans)
+    {
+        $Option = $this->PaymentPlansOption($ProductId);
+        $Value = array('plans'=>array_values((array)$Plans), 'fetched_at'=>gmdate('Y-m-d H:i:s'));
+        if (get_option($Option, null) === null) { add_option($Option, $Value, '', 'no'); }
+        else { update_option($Option, $Value, false); }
+    }
+
+    private function PaymentPlansOption($ProductId)
+    {
+        return 'kornsw_ps_payment_plans_' . substr(preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$ProductId), 0, 100);
+    }
+
     public function GetFirstPlayableVideoIdForProduct($ProductId)
     {
         global $wpdb;
