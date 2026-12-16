@@ -264,7 +264,7 @@ class KornSW_PayedStreams_Offers
 
     public static function GetBadgeLabel($Badge)
     {
-        if ($Badge === self::BadgeSubscription) { return 'via ABO'; }
+        if ($Badge === self::BadgeSubscription) { return 'ABO'; }
         if ($Badge === self::BadgeBundle) { return 'Bundle (mehrere Videos)'; }
         return 'nur dieses Video';
     }

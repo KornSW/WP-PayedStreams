@@ -82,3 +82,9 @@
 .kornsw-ps-quick-view:hover,.kornsw-ps-quick-view:focus{background:#f0f0f1;color:#1d2327}
 .kornsw-ps-quick-view[hidden]{display:none}
 .kornsw-ps-product-bar-price{vertical-align:top}
+/* Quick buttons directly right of the filter; smaller card titles; centered close icon */
+.kornsw-ps-filter-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.kornsw-ps-toolbar .kornsw-ps-filter-group label{flex:0 1 auto}
+.kornsw-ps-card-body strong{font-size:.92em;line-height:1.3}
+.kornsw-ps-modal-close{display:flex;align-items:center;justify-content:center;line-height:1;padding:0 0 3px}
+@media(max-width:700px){.kornsw-ps-toolbar .kornsw-ps-filter-group label{flex:1 1 100%}}

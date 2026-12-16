@@ -169,7 +169,14 @@ Umsetzung: `Offers::GetCardPriceLines()`, ausgegeben über `Shortcode::GetCardPr
 
 ## Nachtrag 2026-12-16: Schnellauswahl neben der Filter-Combobox
 
-- „Kostenlose“ (setzt `free`): nur in „Alle Inhalte“ und nur, wenn es kostenlose Inhalte gibt.
+- „nur Kostenlose anzeigen“ (setzt `free`): nur in „Alle Inhalte“ und nur, wenn es kostenlose Inhalte gibt.
 - „Meine gekauften“ (setzt `purchased`): nur in „Alle Inhalte“ und nur, wenn der Benutzer gekaufte Inhalte hat.
 - „← zurück“: in jeder anderen Ansicht; springt immer auf „Alle Inhalte“ (oberster Eintrag der Combobox).
 - Die Knöpfe setzen die Combobox direkt.
+
+## Nachtrag 2026-12-16: Feinschliff
+
+- Schnellauswahl-Knöpfe direkt rechts neben der Combobox (nicht mehr an der Suche).
+- Typ-Bubbles heißen „nur dieses Video“, „Bundle (mehrere Videos)“, „ABO“ und erscheinen nur noch im Kauf-Dialog (und in den Angeboten produktgeschützter Seiten), nicht mehr auf Kacheln oder in der Kaufleiste. Die Preiszeilen „via ABO“ / „oder via ABO“ bleiben.
+- Karten: Titel etwas kleiner, Spieldauer mit Präfix „Länge: “.
+- Schließen-Knopf des Dialogs: „×“ zentriert.
