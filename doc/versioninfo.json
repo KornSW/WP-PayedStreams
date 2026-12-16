@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.3.2",
+  "currentVersionWithSuffix": "1.3.3",
   "releaseType": "",
-  "currentVersion": "1.3.2",
+  "currentVersion": "1.3.3",
   "currentMajor": 1,
   "currentMinor": 3,
-  "currentFix": 2,
-  "previousVersion": "1.3.1",
+  "currentFix": 3,
+  "previousVersion": "1.3.2",
   "changeGrade": "fix",
-  "versionTimeInfo": "07:26:25",
+  "versionTimeInfo": "07:30:12",
   "versionDateInfo": "2026-12-16",
-  "versionNotes": "- Feinschliff Mediathek: Schnellauswahl neben Filter, ABO-Bubble nur im Dialog, Laenge-Praefix, kleinere Kartentitel, zentriertes X\n"
+  "versionNotes": "- Filter Kostenlose Inhalte: auch Inhalte, die der Benutzer ueber eine eigene WordPress-Rolle erhaelt\n"
 }

@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.3
+released **2026-12-16**, including:
+ - Filter Kostenlose Inhalte: auch Inhalte, die der Benutzer ueber eine eigene WordPress-Rolle erhaelt
+
+
 ## v 1.3.2
 released **2026-12-16**, including:
  - Feinschliff Mediathek: Schnellauswahl neben Filter, ABO-Bubble nur im Dialog, Laenge-Praefix, kleinere Kartentitel, zentriertes X
