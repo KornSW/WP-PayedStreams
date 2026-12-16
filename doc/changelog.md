@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.4
+released **2026-12-16**, including:
+ - Kostenlose Inhalte inkl. manueller Freigaben; Bundle-Kaufleiste zeigt Gesamtwert der Einzelkaeufe
+
+
 ## v 1.3.3
 released **2026-12-16**, including:
  - Filter Kostenlose Inhalte: auch Inhalte, die der Benutzer ueber eine eigene WordPress-Rolle erhaelt

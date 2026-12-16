@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.3.3",
+  "currentVersionWithSuffix": "1.3.4",
   "releaseType": "",
-  "currentVersion": "1.3.3",
+  "currentVersion": "1.3.4",
   "currentMajor": 1,
   "currentMinor": 3,
-  "currentFix": 3,
-  "previousVersion": "1.3.2",
+  "currentFix": 4,
+  "previousVersion": "1.3.3",
   "changeGrade": "fix",
-  "versionTimeInfo": "07:30:12",
+  "versionTimeInfo": "07:35:40",
   "versionDateInfo": "2026-12-16",
-  "versionNotes": "- Filter Kostenlose Inhalte: auch Inhalte, die der Benutzer ueber eine eigene WordPress-Rolle erhaelt\n"
+  "versionNotes": "- Kostenlose Inhalte inkl. manueller Freigaben; Bundle-Kaufleiste zeigt Gesamtwert der Einzelkaeufe\n"
 }
