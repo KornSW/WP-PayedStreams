@@ -216,6 +216,9 @@ class KornSW_PayedStreams_Shortcode
                 'playable'=>$IsPlayable,
                 'purchased'=>$HasPurchasedProduct,
                 'member_locked'=>$IsRoleOnlyRestricted,
+                // "Kostenlose Inhalte": public content and content the user gets through an own
+                // WordPress role - also if it was purchased in addition (no payment needed for it).
+                'free'=>$Decision['reason'] === 'public' || count(array_intersect($MappedRoles, $CurrentRoles)) > 0,
                 'has_purchase_offer'=>$HasPurchaseOffer,
             );
         }
@@ -310,7 +313,7 @@ class KornSW_PayedStreams_Shortcode
         $HasFreeContent = false;
         $HasPurchases = !empty($OwnedTiles);
         foreach ($Cards as $Card) {
-            if ($Card['reason'] === 'public') { $HasFreeContent = true; }
+            if (!empty($Card['free'])) { $HasFreeContent = true; }
             if ($Card['purchased']) { $HasPurchases = true; }
         }
         echo '<span class="kornsw-ps-quick-views">';
@@ -487,7 +490,7 @@ class KornSW_PayedStreams_Shortcode
         $Progress = $Card['progress'];
         $Continue = $Progress && intval($Progress['completed']) === 0 && (!empty($Progress['last_viewed_at']) || intval($Progress['last_position_seconds']) > 0 || floatval($Progress['progress_percent']) > 0);
         $Classes = array('kornsw-ps-card', $Allowed ? 'is-accessible' : 'is-buyable');
-        if ($Card['reason'] === 'public') { $Classes[] = 'is-free'; }
+        if (!empty($Card['free'])) { $Classes[] = 'is-free'; }
         if ($Card['purchased']) { $Classes[] = 'is-purchased'; }
         if ($Continue) { $Classes[] = 'has-progress'; }
         if ($V['source_type'] === 'post') { $Classes[] = 'is-post'; }
