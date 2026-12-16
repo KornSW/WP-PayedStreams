@@ -30,18 +30,16 @@ function init(lib){
     function orderProducts(){var o=filter&&filter.selectedIndex>=0?filter.options[filter.selectedIndex]:null;return o&&o.dataset.products?o.dataset.products.split(','):[]}
     function foldText(t){t=String(t||'').toLowerCase();if(t.normalize)t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'');return t.trim()}
     function applyFilters(){var v=filter?filter.value:'all',terms=foldText(search?search.value:'').split(/\s+/).filter(Boolean),visible=0;qsa('.kornsw-ps-card',lib).forEach(c=>{var title=foldText(c.dataset.title);var show=matchesView(c,v)&&terms.every(t=>title.indexOf(t)>=0);c.hidden=!show;if(show)visible++});if(emptyHint)emptyHint.hidden=visible>0;updateProductBar(v);updateQuickViews(v)}
-    // Quick buttons next to the filter: "Kostenlose" / "Meine gekauften" only in "Alle Inhalte", "zurück" in every other view.
-    var currentView=filter?filter.value:'all',viewHistory=[];
+    // Quick buttons next to the filter: "Kostenlose" / "Meine gekauften" only in "Alle Inhalte", "zurück" (always to "Alle Inhalte") in every other view.
     function updateQuickViews(v){qsa('.kornsw-ps-quick-view',lib).forEach(b=>{b.hidden=b.dataset.when==='all'?v!=='all':v==='all'})}
-    function setView(v,fromBack){if(!filter||!qsa('option',filter).some(o=>o.value===v))return;if(!fromBack&&v!==currentView)viewHistory.push(currentView);filter.value=v;currentView=v;applyFilters()}
-    function goBack(){var v='all';while(viewHistory.length){var h=viewHistory.pop();if(h!==currentView){v=h;break}}setView(v,true)}
-    qsa('.kornsw-ps-quick-view',lib).forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='back')goBack();else setView(b.dataset.view)}));
+    function setView(v){if(!filter||!qsa('option',filter).some(o=>o.value===v))return;filter.value=v;applyFilters()}
+    qsa('.kornsw-ps-quick-view',lib).forEach(b=>b.addEventListener('click',()=>{setView(b.dataset.view==='back'?'all':b.dataset.view)}));
     // Purchase bar above the list when a not purchased bundle/subscription is selected in the filter.
     var productBar=qs('.kornsw-ps-product-bar',lib);
     function productTile(id){return qsa('.kornsw-ps-product-card',lib).filter(t=>t.dataset.productCard===id)[0]||null}
     function updateProductBar(v){if(!productBar)return;var t=v.indexOf('product:')===0?productTile(v.substring(8)):null,p=null;if(t&&t.dataset.owned!=='1'){try{p=JSON.parse(qs('.kornsw-ps-product-json',t).textContent)}catch(e){}}if(!p){productBar.hidden=true;productBar.innerHTML='';return}productBar.innerHTML='<div class="kornsw-ps-product-bar-info"><strong>'+escapeHtml(p.name)+'</strong>'+badgeHtml(p,null)+(p.price_lines&&p.price_lines.length?'<span class="kornsw-ps-product-bar-price">'+p.price_lines.map(escapeHtml).join('<br>')+'</span>':'')+'</div><a class="button button-primary" href="'+escapeAttr(checkoutLink(p.id,''))+'">Kaufen</a>';productBar.hidden=false}
     qsa('.kornsw-ps-product-card',lib).forEach(t=>qs('.kornsw-ps-card-action',t).addEventListener('click',()=>{if(!filter)return;var v='product:'+t.dataset.productCard;if(!qsa('option',filter).some(o=>o.value===v))return;if(search)search.value='';setView(v);filter.scrollIntoView({behavior:'smooth',block:'start'})}));
-    if(filter)filter.addEventListener('change',function(){if(filter.value!==currentView)viewHistory.push(currentView);currentView=filter.value;applyFilters()});if(search)search.addEventListener('input',applyFilters);
+    if(filter)filter.addEventListener('change',applyFilters);if(search)search.addEventListener('input',applyFilters);
     if(filter&&filter.value.indexOf('order:')===0)applyFilters();else updateQuickViews(filter?filter.value:'all');
     var purchaseOpen=qs('.kornsw-ps-purchases-open',lib);if(purchaseOpen)purchaseOpen.addEventListener('click',function(){var t=qs('.kornsw-ps-purchases-template',lib);if(t)openModal(t.innerHTML)});
     if(modal){qs('.kornsw-ps-modal-backdrop',modal).addEventListener('click',()=>modal.hidden=true)}

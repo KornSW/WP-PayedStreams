@@ -171,5 +171,5 @@ Umsetzung: `Offers::GetCardPriceLines()`, ausgegeben über `Shortcode::GetCardPr
 
 - „Kostenlose“ (setzt `free`): nur in „Alle Inhalte“ und nur, wenn es kostenlose Inhalte gibt.
 - „Meine gekauften“ (setzt `purchased`): nur in „Alle Inhalte“ und nur, wenn der Benutzer gekaufte Inhalte hat.
-- „← zurück“: in jeder anderen Ansicht; springt auf die vorher gewählte Ansicht zurück (Verlauf innerhalb der Seite), ohne Verlauf auf „Alle Inhalte“.
-- Die Knöpfe setzen die Combobox direkt; Klick auf eine Bundle/Abo-Kachel zählt ebenfalls zum Verlauf.
+- „← zurück“: in jeder anderen Ansicht; springt immer auf „Alle Inhalte“ (oberster Eintrag der Combobox).
+- Die Knöpfe setzen die Combobox direkt.
