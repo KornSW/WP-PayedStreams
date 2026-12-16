@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.1
+released **2026-12-16**, including:
+ - Schnellauswahl: zurueck springt immer auf Alle Inhalte
+
+
 ## v 1.3.0
 released **2026-12-16**, including:
  - **New Feature:** Preisangabe auf Karten ohne Abo-Vergleich, Schnellauswahl neben dem Filter
