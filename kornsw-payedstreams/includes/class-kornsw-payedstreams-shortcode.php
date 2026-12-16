@@ -565,11 +565,10 @@ class KornSW_PayedStreams_Shortcode
         echo '</div><div class="kornsw-ps-card-body"><strong>' . esc_html($Product['name']) . '</strong>';
         if (!$Tile['owned']) { echo $this->GetCardPriceMarkup(array($Product)); }
         $Public = $this->PublicProduct($Product);
-        // Purchase bar of a not purchased bundle: total value of the single purchases (only if complete).
+        // Purchase bar of a not purchased bundle or subscription: total value of the single purchases
+        // (only if complete; for subscriptions shown as "aktueller" value, because it changes).
         $Public['bundle_value'] = '';
-        if (!$Tile['owned'] && $Tile['kind'] !== KornSW_PayedStreams_Offers::KindSubscription) {
-            $Public['bundle_value'] = $this->Offers->GetBundleSingleValueText($ProductId);
-        }
+        if (!$Tile['owned']) { $Public['bundle_value'] = $this->Offers->GetBundleSingleValueText($ProductId); }
         echo '</div></button><script type="application/json" class="kornsw-ps-product-json">' . wp_json_encode($Public, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
     }
 

@@ -184,7 +184,7 @@ Umsetzung: `Offers::GetCardPriceLines()`, ausgegeben über `Shortcode::GetCardPr
 ## Nachtrag 2026-12-16: Kostenlose Inhalte und Gesamtwert im Bundle
 
 - Filter „Kostenlose Inhalte“ / „nur Kostenlose anzeigen“: öffentliche Inhalte, Inhalte über eine eigene WordPress-Rolle und manuelle Benutzerfreigaben – auch wenn zusätzlich gekauft.
-- Kaufleiste eines nicht gekauften Bundles (Einmalkauf, kein Abo): „Dafür erhalten Sie Zugriff auf Videos im Gesamtwert von &lt;Summe&gt;“.
+- Kaufleiste eines nicht gekauften Bundles: „Dafür erhalten Sie Zugriff auf Videos im Gesamtwert von &lt;Summe&gt;“; bei Abos „… im **aktuellen** Gesamtwert von &lt;Summe&gt;“ (der Wert ändert sich mit neuen Videos).
   - Summe = je abspielbarem Video der günstigste sichtbare Einzelkauf (Einmalkauf nur dieses Videos), voller Preis (bei Raten die Summe aller Raten, Abo-Pläne zählen nicht).
   - Nur wenn **jedes** Video einen Einzelkaufpreis hat und alle Preise dieselbe Währung haben; sonst entfällt der Satz.
   - Umsetzung: `Offers::GetFullOneTimePrice()`, `Offers::GetBundleSingleValueText()`, Feld `bundle_value` im JSON der Bundle-Kachel.
