@@ -180,3 +180,11 @@ Umsetzung: `Offers::GetCardPriceLines()`, ausgegeben über `Shortcode::GetCardPr
 - Typ-Bubbles heißen „nur dieses Video“, „Bundle (mehrere Videos)“, „ABO“ und erscheinen nur noch im Kauf-Dialog (und in den Angeboten produktgeschützter Seiten), nicht mehr auf Kacheln oder in der Kaufleiste. Die Preiszeilen „via ABO“ / „oder via ABO“ bleiben.
 - Karten: Titel etwas kleiner, Spieldauer mit Präfix „Länge: “.
 - Schließen-Knopf des Dialogs: „×“ zentriert.
+
+## Nachtrag 2026-12-16: Kostenlose Inhalte und Gesamtwert im Bundle
+
+- Filter „Kostenlose Inhalte“ / „nur Kostenlose anzeigen“: öffentliche Inhalte, Inhalte über eine eigene WordPress-Rolle und manuelle Benutzerfreigaben – auch wenn zusätzlich gekauft.
+- Kaufleiste eines nicht gekauften Bundles (Einmalkauf, kein Abo): „Dafür erhalten Sie Zugriff auf Videos im Gesamtwert von &lt;Summe&gt;“.
+  - Summe = je abspielbarem Video der günstigste sichtbare Einzelkauf (Einmalkauf nur dieses Videos), voller Preis (bei Raten die Summe aller Raten, Abo-Pläne zählen nicht).
+  - Nur wenn **jedes** Video einen Einzelkaufpreis hat und alle Preise dieselbe Währung haben; sonst entfällt der Satz.
+  - Umsetzung: `Offers::GetFullOneTimePrice()`, `Offers::GetBundleSingleValueText()`, Feld `bundle_value` im JSON der Bundle-Kachel.

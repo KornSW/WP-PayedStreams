@@ -237,6 +237,69 @@ class KornSW_PayedStreams_Offers
     }
 
     /**
+     * Full price of a one-time purchase: cheapest of its unlimited plans (single payment, or the sum
+     * of all installments); subscription plans are ignored. Without plans the cached product price.
+     * array('amount'=>float, 'currency'=>string) or null if unknown.
+     */
+    public function GetFullOneTimePrice($Product)
+    {
+        $Plans = $this->GetActivePlans($Product);
+        if (empty($Plans)) {
+            if ($this->GetKind($Product) === self::KindSubscription) { return null; }
+            $Price = $this->GetMinPrice($Product);
+            if ($Price['amount'] === null) { return null; }
+            return array('amount'=>(float)$Price['amount'], 'currency'=>strtoupper(trim((string)$Product['currency'])));
+        }
+        $Best = null;
+        foreach ($Plans as $Plan) {
+            $Installments = $Plan['number_of_installments'];
+            $First = $this->IsPositive($Plan, 'first_amount') ? (float)$Plan['first_amount'] : null;
+            $Other = $this->IsPositive($Plan, 'other_amounts') ? (float)$Plan['other_amounts'] : null;
+            $Total = null;
+            if ($Installments === 1) {
+                $Total = $First !== null ? $First : $Other;
+            } elseif ($Installments !== null && $Installments >= 2) {
+                if ($First !== null && $Other !== null) { $Total = $First + ($Installments - 1) * $Other; }
+                elseif ($First !== null) { $Total = $Installments * $First; }
+                else { $Total = $Installments * $Other; }
+            }
+            if ($Total !== null && ($Best === null || $Total < $Best['amount'])) {
+                $Best = array('amount'=>$Total, 'currency'=>strtoupper(trim((string)$Plan['currency'])));
+            }
+        }
+        return $Best;
+    }
+
+    /**
+     * Sum of the single purchase prices of all playable videos of a product, as text - only if
+     * EVERY video has a single purchase (visible one-time product with only this video) with a
+     * known price, and all prices share one currency. '' otherwise.
+     */
+    public function GetBundleSingleValueText($ProductId)
+    {
+        $Sum = 0.0;
+        $Currency = null;
+        $VideoCount = 0;
+        foreach ($this->Repository->GetVideosForProducts(array($ProductId)) as $Video) {
+            if ($Video['source_type'] === 'post') { continue; }
+            $VideoCount++;
+            $Cheapest = null;
+            foreach ($this->Repository->GetProductsForVideo($Video['external_id']) as $Product) {
+                if ($this->GetBadge($Product) !== self::BadgeSingle) { continue; }
+                $Price = $this->GetFullOneTimePrice($Product);
+                if ($Price !== null && ($Cheapest === null || $Price['amount'] < $Cheapest['amount'])) { $Cheapest = $Price; }
+            }
+            if ($Cheapest === null) { return ''; }
+            $PriceCurrency = $Cheapest['currency'] === '' ? 'EUR' : $Cheapest['currency'];
+            if ($Currency !== null && $Currency !== $PriceCurrency) { return ''; }
+            $Currency = $PriceCurrency;
+            $Sum += $Cheapest['amount'];
+        }
+        if ($VideoCount < 2) { return ''; }
+        return $this->FormatAmount($Sum, $Currency);
+    }
+
+    /**
      * Public representation (purchase dialog JSON and REST product/<id>). The fields of the
      * previous format stay unchanged; kind, badge, video_count, price_from and plans are added.
      */

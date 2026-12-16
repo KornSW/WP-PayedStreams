@@ -168,6 +168,7 @@ class KornSW_PayedStreams_Shortcode
             $Progress = ($UserId && $IsPlayable) ? $this->Repository->GetProgress($UserId, $Item['external_id']) : null;
             $MappedProducts = array();
             $MappedRoles = array();
+            $HasManualGrant = false;
             $HasPurchasedProduct = false;
 
             foreach ($Mappings as $Mapping) {
@@ -177,6 +178,7 @@ class KornSW_PayedStreams_Shortcode
                     $ProductCardCounts[$ProductId] = isset($ProductCardCounts[$ProductId]) ? $ProductCardCounts[$ProductId] + 1 : 1;
                     if (isset($ValidProductIds[$ProductId])) { $HasPurchasedProduct = true; }
                 }
+                if ($Mapping['grant_type'] === 'user' && $UserId && (string)$Mapping['grant_key'] === (string)$UserId) { $HasManualGrant = true; }
                 if ($Mapping['grant_type'] === 'role') {
                     $Role = (string)$Mapping['grant_key'];
                     $MappedRoles[] = $Role;
@@ -217,8 +219,8 @@ class KornSW_PayedStreams_Shortcode
                 'purchased'=>$HasPurchasedProduct,
                 'member_locked'=>$IsRoleOnlyRestricted,
                 // "Kostenlose Inhalte": public content and content the user gets through an own
-                // WordPress role - also if it was purchased in addition (no payment needed for it).
-                'free'=>$Decision['reason'] === 'public' || count(array_intersect($MappedRoles, $CurrentRoles)) > 0,
+                // WordPress role or a manual user grant - also if it was purchased in addition.
+                'free'=>$Decision['reason'] === 'public' || $HasManualGrant || count(array_intersect($MappedRoles, $CurrentRoles)) > 0,
                 'has_purchase_offer'=>$HasPurchaseOffer,
             );
         }
@@ -562,7 +564,13 @@ class KornSW_PayedStreams_Shortcode
         if ($Tile['owned']) { echo '<span class="kornsw-ps-badge is-purchased" title="Gekauft">🛒<i>✓</i></span>'; }
         echo '</div><div class="kornsw-ps-card-body"><strong>' . esc_html($Product['name']) . '</strong>';
         if (!$Tile['owned']) { echo $this->GetCardPriceMarkup(array($Product)); }
-        echo '</div></button><script type="application/json" class="kornsw-ps-product-json">' . wp_json_encode($this->PublicProduct($Product), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
+        $Public = $this->PublicProduct($Product);
+        // Purchase bar of a not purchased bundle: total value of the single purchases (only if complete).
+        $Public['bundle_value'] = '';
+        if (!$Tile['owned'] && $Tile['kind'] !== KornSW_PayedStreams_Offers::KindSubscription) {
+            $Public['bundle_value'] = $this->Offers->GetBundleSingleValueText($ProductId);
+        }
+        echo '</div></button><script type="application/json" class="kornsw-ps-product-json">' . wp_json_encode($Public, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
     }
 
     /**
