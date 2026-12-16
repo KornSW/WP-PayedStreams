@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.2
+released **2026-12-16**, including:
+ - Feinschliff Mediathek: Schnellauswahl neben Filter, ABO-Bubble nur im Dialog, Laenge-Praefix, kleinere Kartentitel, zentriertes X
+
+
 ## v 1.3.1
 released **2026-12-16**, including:
  - Schnellauswahl: zurueck springt immer auf Alle Inhalte

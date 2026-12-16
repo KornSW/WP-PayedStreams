@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.3.1",
+  "currentVersionWithSuffix": "1.3.2",
   "releaseType": "",
-  "currentVersion": "1.3.1",
+  "currentVersion": "1.3.2",
   "currentMajor": 1,
   "currentMinor": 3,
-  "currentFix": 1,
-  "previousVersion": "1.3.0",
+  "currentFix": 2,
+  "previousVersion": "1.3.1",
   "changeGrade": "fix",
-  "versionTimeInfo": "07:15:04",
+  "versionTimeInfo": "07:26:25",
   "versionDateInfo": "2026-12-16",
-  "versionNotes": "- Schnellauswahl: zurueck springt immer auf Alle Inhalte\n"
+  "versionNotes": "- Feinschliff Mediathek: Schnellauswahl neben Filter, ABO-Bubble nur im Dialog, Laenge-Praefix, kleinere Kartentitel, zentriertes X\n"
 }
