@@ -1,13 +1,13 @@
 {
-  "currentVersionWithSuffix": "1.3.4",
+  "currentVersionWithSuffix": "1.3.5",
   "releaseType": "",
-  "currentVersion": "1.3.4",
+  "currentVersion": "1.3.5",
   "currentMajor": 1,
   "currentMinor": 3,
-  "currentFix": 4,
-  "previousVersion": "1.3.3",
+  "currentFix": 5,
+  "previousVersion": "1.3.4",
   "changeGrade": "fix",
-  "versionTimeInfo": "07:35:40",
+  "versionTimeInfo": "07:47:29",
   "versionDateInfo": "2026-12-16",
-  "versionNotes": "- Kostenlose Inhalte inkl. manueller Freigaben; Bundle-Kaufleiste zeigt Gesamtwert der Einzelkaeufe\n"
+  "versionNotes": "- Kaufleiste: Gesamtwert der Einzelkaeufe auch bei Abos (als aktueller Gesamtwert)\n"
 }

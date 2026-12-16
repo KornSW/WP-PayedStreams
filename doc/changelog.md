@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.5
+released **2026-12-16**, including:
+ - Kaufleiste: Gesamtwert der Einzelkaeufe auch bei Abos (als aktueller Gesamtwert)
+
+
 ## v 1.3.4
 released **2026-12-16**, including:
  - Kostenlose Inhalte inkl. manueller Freigaben; Bundle-Kaufleiste zeigt Gesamtwert der Einzelkaeufe
