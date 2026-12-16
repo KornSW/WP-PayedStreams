@@ -4,6 +4,11 @@
 
 *(none)*
 
+## v 1.3.0
+released **2026-12-16**, including:
+ - **New Feature:** Preisangabe auf Karten ohne Abo-Vergleich, Schnellauswahl neben dem Filter
+
+
 ## v 1.2.0
 released **2026-12-15**, including:
  - **New Feature:** Transparenz bei Bundles und Abos in Kauf-Dialog und Mediathek
