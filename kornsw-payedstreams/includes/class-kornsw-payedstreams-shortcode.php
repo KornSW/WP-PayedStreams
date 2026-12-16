@@ -306,6 +306,18 @@ class KornSW_PayedStreams_Shortcode
             echo '</optgroup>';
         }
         echo '</select></label>';
+        // Quick buttons that set the filter (frontend.js shows them depending on the selected view).
+        $HasFreeContent = false;
+        $HasPurchases = !empty($OwnedTiles);
+        foreach ($Cards as $Card) {
+            if ($Card['reason'] === 'public') { $HasFreeContent = true; }
+            if ($Card['purchased']) { $HasPurchases = true; }
+        }
+        echo '<span class="kornsw-ps-quick-views">';
+        if ($HasFreeContent) { echo '<button type="button" class="kornsw-ps-quick-view" data-view="free" data-when="all">Kostenlose</button>'; }
+        if ($HasPurchases) { echo '<button type="button" class="kornsw-ps-quick-view" data-view="purchased" data-when="all">Meine gekauften</button>'; }
+        echo '<button type="button" class="kornsw-ps-quick-view is-back" data-view="back" data-when="not-all" hidden>← zurück</button>';
+        echo '</span>';
         echo '<label class="kornsw-ps-search-label">Suche <input type="search" class="kornsw-ps-search" placeholder="Titel durchsuchen …" autocomplete="off"></label>';
         if (is_user_logged_in()) { echo '<button type="button" class="kornsw-ps-purchases-open" title="Meine Käufe" aria-label="Meine Käufe">🛍️</button>'; } else { echo '<span class="kornsw-ps-login-warning-inline">Sie sind nicht eingeloggt und sehen daher keine gekauften Videos – <a href="' . esc_url($this->GetMemberUrl()) . '">hier anmelden</a>!</span>'; }
         echo '</div>';
@@ -513,7 +525,7 @@ class KornSW_PayedStreams_Shortcode
         if ($ContentDate !== '') { echo '<span class="kornsw-ps-card-date">' . esc_html($ContentDate) . '</span>'; }
         if ($V['duration_seconds']) { echo '<span>' . esc_html($this->FormatDuration($V['duration_seconds'])) . '</span>'; }
         elseif ($V['source_type'] === 'post') { echo '<span>Außerhalb der Mediathek öffnen ↗</span>'; }
-        if (!$Allowed) { $Price = $this->Offers->GetLowestPriceText($Card['products']); if ($Price !== '') { echo '<span class="kornsw-ps-card-price">ab ' . esc_html($Price) . '</span>'; } }
+        if (!$Allowed) { echo $this->GetCardPriceMarkup($Card['products']); }
         echo '</div></button><script type="application/json" class="kornsw-ps-products-json">' . wp_json_encode(array_map(array($this, 'PublicProduct'), $Card['products']), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
     }
 
@@ -548,11 +560,18 @@ class KornSW_PayedStreams_Shortcode
         if ($Tile['owned']) { echo '<span class="kornsw-ps-badge is-purchased" title="Gekauft">🛒<i>✓</i></span>'; }
         echo '</div><div class="kornsw-ps-card-body"><strong>' . esc_html($Product['name']) . '</strong>';
         echo '<span class="kornsw-ps-type ' . ($IsSubscription ? 'is-abo' : 'is-bundle') . '">' . ($IsSubscription ? 'ABO' : 'Bundle') . '</span>';
-        if (!$Tile['owned']) {
-            $Price = $this->Offers->GetMinPrice($Product);
-            if ($Price['text'] !== '') { echo '<span class="kornsw-ps-card-price">ab ' . esc_html($Price['text']) . '</span>'; }
-        }
+        if (!$Tile['owned']) { echo $this->GetCardPriceMarkup(array($Product)); }
         echo '</div></button><script type="application/json" class="kornsw-ps-product-json">' . wp_json_encode($this->PublicProduct($Product), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script></article>';
+    }
+
+    /**
+     * Price on a card (see Offers::GetCardPriceLines()), one line per entry; '' if no price is known.
+     */
+    private function GetCardPriceMarkup($Products)
+    {
+        $Lines = $this->Offers->GetCardPriceLines($Products);
+        if (empty($Lines)) { return ''; }
+        return '<span class="kornsw-ps-card-price">' . implode('<br>', array_map('esc_html', $Lines)) . '</span>';
     }
 
     public function PublicProduct($Product)

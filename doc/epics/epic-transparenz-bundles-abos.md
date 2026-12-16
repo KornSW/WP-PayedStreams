@@ -152,3 +152,24 @@ Betrifft die linke Liste (`.kornsw-ps-mapping-nav`) in „Mapping nach Inhalt“
 5. Produktgeschützte Seite: Sortierung, Badges, Pläne.
 6. Admin-Mapping-Tabs: Listenbreite, 2 Zeilen, feste Zeilenhöhe, Tooltip.
 
+## Nachtrag 2026-12-16: Preis auf den Karten (Video-Kacheln und Bundle/Abo-Kacheln)
+
+Abos werden sprachlich strikt von „ab“-Aussagen getrennt, damit kein Preisvergleich zwischen Einmalkauf und Abo suggeriert wird. Der Kauf-Dialog bleibt unverändert.
+
+| Situation (unbefristet = Einmalkauf, jeder Zahlungsplan zählt als eine Option) | Anzeige |
+| --- | --- |
+| genau eine unbefristete Option | „&lt;Preis&gt;“ (ohne „ab“) |
+| mehrere unbefristete Optionen (z. B. zusätzlich ein Bundle) | „ab &lt;günstigster unbefristeter Preis&gt;“ |
+| zusätzlich ein Abo | weitere Zeile „oder via ABO“ |
+| nur Abo(s) | „via ABO“, darunter je Plan eine Zeile „&lt;Preis&gt; / &lt;Zeit&gt;“ |
+
+Umsetzung: `Offers::GetCardPriceLines()`, ausgegeben über `Shortcode::GetCardPriceMarkup()`. Ein einzelner Ratenplan wird mit Details gezeigt („3 Raten à 39,00 € (je Monat)“), nie als nackte Rate.
+
+**Kaufleiste** (über der gefilterten Produktansicht) nutzt dieselben Regeln (Feld `price_lines` in `PublicProduct()`). Hat ein Produkt sowohl unbefristete Pläne als auch Abo-Pläne, beginnt die erste Zeile mit „Entweder als Einmalkauf …“, gefolgt von „oder via ABO“. Die Unterscheidung erfolgt pro Zahlungsplan (`number_of_installments = 0` = Abo).
+
+## Nachtrag 2026-12-16: Schnellauswahl neben der Filter-Combobox
+
+- „Kostenlose“ (setzt `free`): nur in „Alle Inhalte“ und nur, wenn es kostenlose Inhalte gibt.
+- „Meine gekauften“ (setzt `purchased`): nur in „Alle Inhalte“ und nur, wenn der Benutzer gekaufte Inhalte hat.
+- „← zurück“: in jeder anderen Ansicht; springt auf die vorher gewählte Ansicht zurück (Verlauf innerhalb der Seite), ohne Verlauf auf „Alle Inhalte“.
+- Die Knöpfe setzen die Combobox direkt; Klick auf eine Bundle/Abo-Kachel zählt ebenfalls zum Verlauf.

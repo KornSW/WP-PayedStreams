@@ -76,3 +76,9 @@
 .kornsw-ps-product-bar[hidden]{display:none}
 .kornsw-ps-product-bar-info{min-width:0}.kornsw-ps-product-bar-price{display:inline-block;margin-left:10px;font-weight:700}
 .kornsw-ps-product-bar-plans{display:block;font-size:.85em;opacity:.8;margin-top:3px}
+/* Quick view buttons next to the filter */
+.kornsw-ps-quick-views{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kornsw-ps-quick-view{appearance:none;border:1px solid #8c8f94;background:#fff;color:#1d2327;border-radius:999px;min-height:34px;padding:4px 12px;font-size:.9em;font-weight:600;line-height:1.2;cursor:pointer;white-space:nowrap}
+.kornsw-ps-quick-view:hover,.kornsw-ps-quick-view:focus{background:#f0f0f1;color:#1d2327}
+.kornsw-ps-quick-view[hidden]{display:none}
+.kornsw-ps-product-bar-price{vertical-align:top}

@@ -93,21 +93,28 @@ class KornSW_PayedStreams_Offers
     public function GetMinPrice($Product)
     {
         $Best = null;
-        foreach ($this->GetActivePlans($Product) as $Plan) {
-            $Installments = $Plan['number_of_installments'];
-            if ($this->IsPositive($Plan, 'first_amount')) {
-                $Suffix = $Installments === 1 ? '' : $this->FormatPer($Plan['first_billing_interval'] !== '' ? $Plan['first_billing_interval'] : $Plan['other_billing_intervals']);
-                $Best = $this->Smaller($Best, (float)$Plan['first_amount'], $Plan['currency'], $Suffix);
-            }
-            if ($Installments !== 1 && $this->IsPositive($Plan, 'other_amounts')) {
-                $Best = $this->Smaller($Best, (float)$Plan['other_amounts'], $Plan['currency'], $this->FormatPer($Plan['other_billing_intervals']));
-            }
-        }
+        foreach ($this->GetActivePlans($Product) as $Plan) { $Best = $this->PlanMinPrice($Plan, $Best); }
         if ($Best !== null) { return $Best; }
         $Display = trim((string)$Product['price_display']);
         $Amount = isset($Product['price_amount']) && is_numeric($Product['price_amount']) && floatval($Product['price_amount']) > 0 ? floatval($Product['price_amount']) : null;
         if ($Display === '' && $Amount !== null) { $Display = $this->FormatAmount($Amount, (string)$Product['currency']); }
         return array('amount'=>$Amount, 'text'=>$Display);
+    }
+
+    /**
+     * Smallest amount of one plan (first or following payment, with interval), or $Best if that is smaller.
+     */
+    private function PlanMinPrice($Plan, $Best = null)
+    {
+        $Installments = $Plan['number_of_installments'];
+        if ($this->IsPositive($Plan, 'first_amount')) {
+            $Suffix = $Installments === 1 ? '' : $this->FormatPer($Plan['first_billing_interval'] !== '' ? $Plan['first_billing_interval'] : $Plan['other_billing_intervals']);
+            $Best = $this->Smaller($Best, (float)$Plan['first_amount'], $Plan['currency'], $Suffix);
+        }
+        if ($Installments !== 1 && $this->IsPositive($Plan, 'other_amounts')) {
+            $Best = $this->Smaller($Best, (float)$Plan['other_amounts'], $Plan['currency'], $this->FormatPer($Plan['other_billing_intervals']));
+        }
+        return $Best;
     }
 
     /**
@@ -154,19 +161,79 @@ class KornSW_PayedStreams_Offers
     }
 
     /**
-     * "ab"-price of several products (smallest amount wins). Products without a known amount
-     * are ignored; if none has one, the first non-empty price text is used (previous behaviour).
+     * Price lines of a card (video card, bundle/subscription tile) and of the purchase bar,
+     * deliberately without any "ab" comparison between unlimited options and subscriptions.
+     * Every payment plan is one option: unlimited = one-time payment or installments,
+     * time-limited = subscription plan (number_of_installments = 0). Products without known plans
+     * count as one option of their kind.
+     * - exactly one unlimited option: "<price>";
+     * - several unlimited options (e.g. an additional bundle or several plans): "ab <smallest price>";
+     * - additionally a subscription: line "oder via ABO" (the first line gets $MixedPrefix,
+     *   e.g. "Entweder als Einmalkauf " in the purchase bar);
+     * - only subscriptions: "via ABO" followed by one line per actual plan ("<price> / <interval>").
+     * Lines are plain text (escape on output).
      */
-    public function GetLowestPriceText($Products)
+    public function GetCardPriceLines($Products, $MixedPrefix = '')
     {
+        $OnceOptions = 0;
         $Best = null;
         $Fallback = '';
+        $SingleText = '';
+        $SubscriptionTexts = array();
+        $HasSubscription = false;
         foreach ((array)$Products as $Product) {
-            $Price = $this->GetMinPrice($Product);
-            if ($Price['amount'] !== null && ($Best === null || $Price['amount'] < $Best['amount'])) { $Best = $Price; }
-            if ($Fallback === '' && $Price['text'] !== '') { $Fallback = $Price['text']; }
+            $Plans = $this->GetActivePlans($Product);
+            if (empty($Plans)) {
+                $Price = $this->GetMinPrice($Product);
+                if ($this->GetKind($Product) === self::KindSubscription) {
+                    $HasSubscription = true;
+                    if ($Price['text'] !== '') { $SubscriptionTexts[] = $Price['text']; }
+                    continue;
+                }
+                $OnceOptions++;
+                if ($Price['amount'] !== null && ($Best === null || $Price['amount'] < $Best['amount'])) { $Best = $Price; }
+                if ($Fallback === '' && $Price['text'] !== '') { $Fallback = $Price['text']; }
+                $SingleText = $Price['text'];
+                continue;
+            }
+            foreach ($Plans as $Plan) {
+                if ($Plan['number_of_installments'] === 0) {
+                    $HasSubscription = true;
+                    $SubscriptionTexts[] = $this->FormatPlan($Plan);
+                    continue;
+                }
+                $OnceOptions++;
+                $Price = $this->PlanMinPrice($Plan);
+                if ($Price !== null && ($Best === null || $Price['amount'] < $Best['amount'])) { $Best = $Price; }
+                if ($Plan['number_of_installments'] === 1 && $Price !== null) {
+                    $SingleText = $Price['text'];
+                } else {
+                    // Installments are shown with their details, never as a bare rate.
+                    $SingleText = $this->FormatPlan($Plan);
+                }
+                if ($Fallback === '' && $SingleText !== '') { $Fallback = $SingleText; }
+            }
         }
-        return $Best !== null ? $Best['text'] : $Fallback;
+
+        $Lines = array();
+        if ($OnceOptions === 1) {
+            if ($SingleText !== '') { $Lines[] = $SingleText; }
+        } elseif ($OnceOptions > 1) {
+            $Text = $Best !== null ? $Best['text'] : $Fallback;
+            if ($Text !== '') { $Lines[] = 'ab ' . $Text; }
+        }
+        if ($HasSubscription) {
+            if (!empty($Lines)) {
+                $Lines[0] = $MixedPrefix . $Lines[0];
+                $Lines[] = 'oder via ABO';
+            } else {
+                $Lines[] = 'via ABO';
+                foreach ($SubscriptionTexts as $Text) {
+                    if ($Text !== '' && !in_array($Text, $Lines, true)) { $Lines[] = $Text; }
+                }
+            }
+        }
+        return $Lines;
     }
 
     /**
@@ -190,6 +257,8 @@ class KornSW_PayedStreams_Offers
             'video_count'=>$this->GetVideoCount($Product['external_id']),
             'price_from'=>$Price['text'],
             'plans'=>$this->GetPlanTexts($Product),
+            // Price lines of the purchase bar (same rules as the cards).
+            'price_lines'=>$this->GetCardPriceLines(array($Product), 'Entweder als Einmalkauf '),
         );
     }
 
